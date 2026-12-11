@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PDF ke XTC untuk Xteink X4</title>
+    <meta name="description" content="Potong PDF jadi panel XTC atau XTCH untuk Xteink X4. Semua diproses di browser, tanpa unggah." />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <header class="masthead">
+      <p class="wordmark">XTC Splitter</p>
+      <p class="tagline">PDF ke XTC atau XTCH untuk Xteink X4</p>
+    </header>
+
+    <main>
+      <div class="work">
+        <section class="controls" aria-labelledby="controls-title">
+          <h1 id="controls-title">Potong tiap halaman jadi beberapa panel</h1>
+          <p class="lede">
+            PDF dibaca di memori browser ini. Tidak ada file yang diunggah, tidak ada OCR.
+          </p>
+
+          <label class="drop" id="drop">
+            <input type="file" id="file" accept=".pdf,application/pdf" aria-describedby="drop-hint" />
+            <span class="drop-title">Tarik PDF ke sini</span>
+            <span class="drop-sub" id="drop-hint">atau tekan untuk memilih file</span>
+          </label>
+          <p class="file-note" id="file-note" hidden></p>
+
+          <form id="opts">
+            <fieldset class="field">
+              <legend>Bagi tiap halaman</legend>
+              <div class="seg">
+                <label><input type="radio" name="split" value="1" checked /><span>1</span></label>
+                <label><input type="radio" name="split" value="2" /><span>2</span></label>
+                <label><input type="radio" name="split" value="3" /><span>3</span></label>
+                <label><input type="radio" name="split" value="4" /><span>4</span></label>
+              </div>
+              <p class="hint" id="split-hint">Satu halaman tetap satu panel.</p>
+            </fieldset>
+
+            <fieldset class="field">
+              <legend>Orientasi panel</legend>
+              <div class="seg">
+                <label>
+                  <input type="radio" name="orientation" value="portrait" checked />
+                  <span>Portrait <small>480 x 800</small></span>
+                </label>
+                <label>
+                  <input type="radio" name="orientation" value="landscape" />
+                  <span>Landscape <small>800 x 480</small></span>
+                </label>
+              </div>
+              <p class="hint">Potongan yang lebar lebih pas di landscape. Tanpa potongan lebih pas di portrait.</p>
+            </fieldset>
+
+            <div class="field">
+              <label for="overlap">Tumpang tindih tiap sisi <output id="overlap-out" for="overlap">10%</output></label>
+              <input type="range" id="overlap" name="overlap" min="0" max="25" step="1" value="10" />
+              <p class="hint" id="overlap-hint">Tambahan tinggi di tiap sisi potongan. Isi 0 kalau tidak perlu.</p>
+            </div>
+
+            <div class="field">
+              <label for="dither">Dithering</label>
+              <select id="dither" name="dither">
+                <option value="floyd" selected>Floyd-Steinberg</option>
+                <option value="atkinson">Atkinson</option>
+                <option value="bayer">Bayer 8 x 8</option>
+                <option value="ambang">Ambang, tanpa dithering</option>
+              </select>
+              <p class="hint" id="dither-hint">Menebar selisih abu ke piksel sekitar, cocok untuk teks dan gambar.</p>
+            </div>
+
+            <fieldset class="field">
+              <legend>Format file</legend>
+              <div class="seg">
+                <label><input type="radio" name="bits" value="1" checked /><span>XTC <small>1-bit</small></span></label>
+                <label><input type="radio" name="bits" value="2" /><span>XTCH <small>2-bit</small></span></label>
+              </div>
+              <p class="hint">XTC menyimpan hitam dan putih. XTCH menyimpan 4 tingkat abu.</p>
+            </fieldset>
+          </form>
+
+          <button class="btn" id="convert" type="button" disabled>Konversi ke XTC</button>
+
+          <div class="progress" id="progress" hidden>
+            <div class="bar" id="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Progres konversi"></div>
+            <p class="progress-text" id="progress-text"></p>
+          </div>
+
+          <p class="status" id="status" role="status" aria-live="polite"></p>
+          <p class="error" id="error" role="alert" hidden></p>
+
+          <div class="result" id="result" hidden>
+            <a class="btn" id="download" download>Unduh XTC</a>
+            <p class="result-meta" id="result-meta"></p>
+          </div>
+        </section>
+
+        <section class="output" aria-labelledby="preview-title">
+          <h2 id="preview-title">Pratinjau halaman 1</h2>
+          <div class="screen" id="screen">
+            <p class="screen-empty" id="empty">Belum ada panel. Pilih PDF dulu.</p>
+            <div
+              class="panels"
+              id="panels"
+              role="region"
+              aria-label="Pratinjau panel halaman 1"
+              tabindex="0"
+              hidden
+            ></div>
+          </div>
+          <p class="screen-cap" id="cap">Ukuran panel mengikuti orientasi yang dipilih.</p>
+        </section>
+      </div>
+
+      <section class="spec" aria-labelledby="spec-title">
+        <h2 id="spec-title">Yang perlu diketahui</h2>
+        <dl>
+          <div>
+            <dt>Layar</dt>
+            <dd>Xteink X4 dan X4 Pro, 480 x 800 piksel. Portrait memakai 480 x 800, landscape memakai 800 x 480.</dd>
+          </div>
+          <div>
+            <dt>Isi file</dt>
+            <dd>Header XTC berisi indeks halaman, tiap halaman berupa bitmap XTG 1-bit atau XTH 2-bit. Tidak ada teks yang bisa dicari.</dd>
+          </div>
+          <div>
+            <dt>Scan</dt>
+            <dd>PDF hasil scan tetap berupa gambar. Dithering yang menentukan hasilnya, bukan OCR.</dd>
+          </div>
+          <div>
+            <dt>Batas</dt>
+            <dd>Satu file paling banyak 65.535 panel. PDF terkunci kata sandi harus dibuka dulu.</dd>
+          </div>
+        </dl>
+      </section>
+    </main>
+
+    <footer>
+      <p>
+        Format mengikuti <a href="https://github.com/varo6/xtcjs" rel="noreferrer">xtcjs</a> (MIT).
+        Semua konversi berjalan lokal di perangkat ini.
+      </p>
+    </footer>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
