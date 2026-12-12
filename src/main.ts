@@ -1,6 +1,6 @@
 import './style.css';
 import { openPdf, type OpenedPdf } from './pdf.ts';
-import { renderPanels, levelsToCanvas, rotateCW, rotateCCW, rotate180, baseOrientation, getTarget, type ConvertOptions, type Panel, type Orientation } from './convert.ts';
+import { renderPanels, levelsToCanvas, rotateCW, rotate180, baseOrientation, getTarget, type ConvertOptions, type Panel, type Orientation } from './convert.ts';
 import { encodePage, buildXtc } from './xtc.ts';
 import type { DitherMode } from './dither.ts';
 
