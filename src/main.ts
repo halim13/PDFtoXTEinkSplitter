@@ -46,14 +46,28 @@ const lbClose = $<HTMLButtonElement>('#lb-close');
 const infoDialog = $<HTMLDialogElement>('#info-dialog');
 const infoOpen = $<HTMLButtonElement>('#info-open');
 const infoClose = $<HTMLButtonElement>('#info-close');
+const themeToggle = $<HTMLButtonElement>('#theme-toggle');
+
+function applyTheme(theme: 'light' | 'dark'): void {
+  document.documentElement.dataset.theme = theme;
+  themeToggle.textContent = theme === 'dark' ? 'Light mode' : 'Dark mode';
+}
+
+function initTheme(): void {
+  const saved = localStorage.getItem('theme');
+  const theme = saved === 'dark' || saved === 'light'
+    ? saved
+    : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  applyTheme(theme);
+}
 
 const DITHER_HINTS: Record<DitherMode, string> = {
-  floyd: 'Menebar selisih abu ke piksel sekitar. Cocok untuk teks dan gambar bercampur.',
-  atkinson: 'Error disebar lebih sedikit, hasil lebih kontras. Bagus untuk teks kecil.',
-  'sierra-lite': 'Lebih ringan dari Floyd, hasil bersih dan cepat.',
-  burkes: 'Mirip Stucki tapi lebih cepat, halus untuk foto/abu-abu.',
-  bayer: 'Pola titik teratur, hasil paling stabil di layar e-ink.',
-  ambang: 'Abu dipotong di satu nilai. Paling tajam, tapi foto bisa pecah.',
+  floyd: 'Spreads gray error to nearby pixels. Good for mixed text and images.',
+  atkinson: 'Spreads less error, higher contrast. Good for small text.',
+  'sierra-lite': 'Lighter than Floyd, clean and fast.',
+  burkes: 'Smooth for photos/grayscale, faster than Stucki.',
+  bayer: 'Regular dot pattern, most stable on e-ink.',
+  ambang: 'Hard threshold at one value. Sharpest, but photos may break up.',
 };
 
 let pdf: OpenedPdf | null = null;
@@ -118,16 +132,16 @@ function updateLabels(): void {
   overlapOut.textContent = `${options.overlapPct}%`;
   overlap.disabled = single;
   overlapHint.textContent = single
-    ? 'Tidak dipakai saat satu panel per halaman.'
-    : 'Tambahan tinggi di tiap sisi potongan. Isi 0 kalau tidak perlu.';
+    ? 'Not used when there is 1 panel per page.'
+    : 'Extra height on each side of a split. Set 0 if not needed.';
   ditherHint.textContent = DITHER_HINTS[options.dither];
 
   splitHint.textContent = pageCount
-    ? `${pageCount} halaman jadi ${pageCount * options.split} panel.` +
-      (options.split > 1 ? ' Tiap potongan dibaca berurutan dari atas ke bawah.' : '')
-    : 'Satu halaman tetap satu panel.';
+    ? `${pageCount} pages → ${pageCount * options.split} panels.` +
+      (options.split > 1 ? ' Each slice is read top to bottom.' : '')
+    : 'One page stays one panel.';
 
-  convertBtn.textContent = `Konversi ke ${options.bits === 2 ? 'XTCH' : 'XTC'}`;
+  convertBtn.textContent = `Convert to ${options.bits === 2 ? 'XTCH' : 'XTC'}`;
   convertBtn.disabled = pageCount === 0 || busy;
   updatePageNav();
 }
@@ -171,12 +185,12 @@ function formatBytes(bytes: number): string {
 function messageFor(error: unknown): string {
   const err = error as { name?: string; message?: string };
   if (err?.name === 'PasswordException') {
-    return 'PDF ini terkunci kata sandi. Buka proteksinya dulu, lalu muat ulang file.';
+    return 'This PDF is password-protected. Unlock it first, then reload the file.';
   }
   if (err?.name === 'InvalidPDFException') {
-    return 'File ini tidak terbaca sebagai PDF. Coba file lain.';
+    return 'This file could not be read as a PDF. Try another file.';
   }
-  return err?.message ? `Gagal memproses PDF: ${err.message}` : 'Gagal memproses PDF.';
+  return err?.message ? `Failed to process PDF: ${err.message}` : 'Failed to process PDF.';
 }
 
 function nextTick(): Promise<void> {
@@ -212,7 +226,7 @@ function syncLightboxNav(): void {
   lbPage.textContent = `${pageCount ? previewPage : '-'} / ${pageCount || '-'}`;
   lbPrev.disabled = !pdf || busy || previewPage <= 1;
   lbNext.disabled = !pdf || busy || previewPage >= pageCount;
-  lightboxInfo.textContent = pageCount ? `Halaman ${previewPage} dari ${pageCount}` : '';
+  lightboxInfo.textContent = pageCount ? `Page ${previewPage} of ${pageCount}` : '';
 }
 
 function openLightbox(options: ConvertOptions, panels: Panel[]): void {
@@ -230,7 +244,7 @@ function drawPanels(options: ConvertOptions, panels: Panel[]): void {
 
   const target = getTarget(options);
   cap.textContent =
-    `Halaman ${previewPage} dari ${pageCount}. ${panels.length} panel per halaman, ` +
+    `Page ${previewPage} of ${pageCount}. ${panels.length} panel(s) per page, ` +
     `${target.width} x ${target.height} piksel.`;
 
   if (lightbox.open) {
@@ -248,7 +262,7 @@ async function refreshPreview(): Promise<void> {
   const options = readOptions();
   screen.dataset.orient = baseOrientation(options.orientation);
   updatePageNav();
-  showScreenMessage('Menyiapkan pratinjau...');
+  showScreenMessage('Preparing preview...');
 
   try {
     const page = await doc.getPage(previewPage);
@@ -257,7 +271,7 @@ async function refreshPreview(): Promise<void> {
     drawPanels(options, panels);
   } catch (error) {
     if (job !== previewJob) return;
-    showScreenMessage('Pratinjau gagal dibuat.');
+    showScreenMessage('Preview failed.');
     showError(messageFor(error));
   }
 }
@@ -289,7 +303,7 @@ async function loadFile(file: File): Promise<void> {
   pdf = null;
   await previous?.destroy();
 
-  statusEl.textContent = 'Membaca PDF...';
+  statusEl.textContent = 'Reading PDF...';
 
   try {
     const opened = await openPdf(bytes);
@@ -301,9 +315,9 @@ async function loadFile(file: File): Promise<void> {
     pageCount = pdf.doc.numPages;
     docName = file.name.replace(/\.pdf$/i, '');
     previewPage = 1;
-    fileNote.textContent = `${file.name} · ${pageCount} halaman · ${formatBytes(file.size)}`;
+    fileNote.textContent = `${file.name} · ${pageCount} pages · ${formatBytes(file.size)}`;
     fileNote.hidden = false;
-    statusEl.textContent = 'PDF siap diubah.';
+    statusEl.textContent = 'PDF ready.';
     updateLabels();
     await refreshPreview();
   } catch (error) {
@@ -314,8 +328,8 @@ async function loadFile(file: File): Promise<void> {
     fileNote.hidden = true;
     statusEl.textContent = '';
     updateLabels();
-    showScreenMessage('Belum ada panel. Pilih PDF dulu.');
-    cap.textContent = 'Ukuran panel mengikuti orientasi yang dipilih.';
+    showScreenMessage('No panels yet. Pick a PDF first.');
+    cap.textContent = 'Panel size follows the selected orientation.';
     showError(messageFor(error));
   }
 }
@@ -329,8 +343,8 @@ async function convert(): Promise<void> {
 
   if (panelCount > 0xffff) {
     showError(
-      `Hasilnya ${panelCount} panel, melebihi batas 65.535 panel per file. ` +
-        'Kurangi jumlah halaman atau potongan.',
+      `Result is ${panelCount} panels, over the 65,535 panel limit per file. ` +
+        'Reduce page count or split count.',
     );
     return;
   }
@@ -344,8 +358,8 @@ async function convert(): Promise<void> {
   clearError();
   clearResult();
   progress.hidden = false;
-  setProgress(0, `0 dari ${total} halaman`);
-  statusEl.textContent = 'Mengubah halaman...';
+  setProgress(0, `0 of ${total} pages`);
+  statusEl.textContent = 'Converting pages...';
 
   const pages: ArrayBuffer[] = [];
 
@@ -357,7 +371,7 @@ async function convert(): Promise<void> {
       for (const panel of panels) {
         pages.push(encodePage(panel.levels, panel.width, panel.height, options.bits));
       }
-      setProgress((index / total) * 100, `Halaman ${index} dari ${total}, ${index * options.split} panel`);
+      setProgress((index / total) * 100, `Page ${index} of ${total}, ${index * options.split} panels`);
       await nextTick();
     }
 
@@ -368,15 +382,15 @@ async function convert(): Promise<void> {
 
     download.href = downloadUrl;
     download.download = filename;
-    download.textContent = 'Unduh';
+    download.textContent = 'Download';
     download.hidden = false;
     download.scrollIntoView?.({ block: 'nearest' });
 
-    setProgress(100, `${pages.length} panel siap`);
-    statusEl.textContent = 'Selesai. File siap diunduh.';
+    setProgress(100, `${pages.length} panels ready`);
+    statusEl.textContent = 'Done. File ready to download.';
   } catch (error) {
-    showError(`Konversi berhenti. ${messageFor(error)}`);
-    statusEl.textContent = 'Konversi berhenti.';
+    showError(`Conversion stopped. ${messageFor(error)}`);
+    statusEl.textContent = 'Conversion stopped.';
   } finally {
     busy = false;
     form.inert = false;
@@ -432,7 +446,14 @@ infoOpen.addEventListener('click', () => infoDialog.showModal());
 infoClose.addEventListener('click', () => infoDialog.close());
 infoDialog.addEventListener('click', (e) => { if (e.target === infoDialog) infoDialog.close(); });
 
+themeToggle.addEventListener('click', () => {
+  const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  localStorage.setItem('theme', next);
+  applyTheme(next);
+});
+
 convertBtn.addEventListener('click', () => void convert());
 
+initTheme();
 updateLabels();
 screen.dataset.orient = baseOrientation(readOptions().orientation);

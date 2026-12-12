@@ -1,62 +1,57 @@
-# PDF ke XTC Splitter
+# PDF to XTC Splitter
 
-Konverter PDF ke XTC atau XTCH untuk Xteink X4 dan X4 Pro, berjalan sepenuhnya di browser. Tidak ada backend, tidak ada unggahan, tidak ada OCR.
+Converts PDF to XTC or XTCH for Xteink devices (X4/X4 Pro, X3, or custom size), fully in the browser. No backend, no upload, no OCR.
 
-Masalah yang dipecahkan: layar X4 hanya 480 x 800 piksel. Satu halaman A4 yang diperkecil utuh jadi sulit dibaca. Alat ini memotong tiap halaman PDF menjadi beberapa panel selebar layar, dengan tumpang tindih di tiap batas supaya baris teks yang terpotong tetap terbaca di panel sebelah.
+Problem: X4 screen is 480×800 px. A full A4 page scaled down is hard to read. This tool splits each PDF page into screen-sized panels, with overlap at cut boundaries so cut lines stay readable.
 
-## Fitur
+## Features
 
-- Potong 1 sampai 4 panel per halaman PDF.
-- Orientasi panel portrait (480 x 800) atau landscape (800 x 480).
-- Tumpang tindih 0 sampai 25 persen dari tinggi potongan, ditambahkan di tiap sisi.
-- Dithering: Floyd-Steinberg, Atkinson, Bayer 8 x 8, atau ambang tanpa dithering.
-- Keluaran XTC 1-bit atau XTCH 2-bit (4 tingkat abu).
-- Pratinjau halaman 1 yang memakai piksel hasil konversi, bukan gambar sumber.
-- Progres per halaman saat konversi file besar.
+- Split 1–4 panels per PDF page.
+- Device presets: X4/X4 Pro (480×800), X3 (528×792), or custom size.
+- Portrait/landscape + 180° flip.
+- Overlap 0–25% per side.
+- Dithering: Floyd-Steinberg, Atkinson, Sierra Lite, Burkes, Bayer 8×8, or threshold.
+- Output: XTC 1-bit or XTCH 2-bit (4 gray levels).
+- Optional panel overlay: time, file name, progress, page count.
+- Live preview (click to open larger modal, navigate pages).
+- Dark/light mode.
 
-## Menjalankan
+## Run
 
 ```sh
 npm install
 npm run dev
 ```
 
-Build statis:
+Build:
 
 ```sh
 npm run build
 npm run preview
 ```
 
-Hasil build ada di `dist/` dan bisa diunggah ke hosting statis apa pun. Semua aset (worker PDF, font standar, wasm) disalin ke `dist/`.
+Output goes to `dist/` and can be hosted as static files.
 
-## Format keluaran
+## Output format
 
-File mengikuti tata letak yang dipakai xtcjs dan sudah diuji dengan pembaca XTC:
+- Container: `XTC\0` (1-bit) or `XTCH` (2-bit), 48-byte header, 16-byte index per page, then page data.
+- 1-bit page: `XTG`, 22-byte header, row-packed pixels.
+- 2-bit page: `XTH`, two 1-bit planes per column.
+- No metadata block. Filename is used as device title.
 
-- Container: magic `XTC\0` (1-bit) atau `XTCH` (2-bit), header 48 byte, indeks 16 byte per halaman, lalu data halaman.
-- Halaman 1-bit: `XTG`, header 22 byte, baris piksel `ceil(width / 8)` byte, bit paling kiri di MSB, bit 1 berarti putih.
-- Halaman 2-bit: `XTH`, dua plane 1-bit per kolom, kolom dibaca dari kanan ke kiri.
-- Tanpa blok metadata, jadi file tidak membawa judul atau daftar isi. Nama file dipakai sebagai judul di perangkat.
+Limit: max 65,535 panels per file. Password-protected PDFs must be unlocked first.
 
-Batas: satu file paling banyak 65.535 panel. PDF terkunci kata sandi harus dibuka dulu.
+## Limits
 
-## Batas yang disengaja
+- No OCR. Scanned PDFs stay images; dithering controls quality.
+- No automatic margin cropping.
+- Memory grows with page count; convert very large files in parts.
 
-- Tanpa OCR. PDF hasil scan tetap gambar, kualitas ditentukan dithering.
-- Tanpa pemangkasan margin otomatis. Margin ikut terpotong supaya tata letak asli tidak berubah.
-- Hanya halaman 1 yang dipratinjau, karena merender semua halaman dua kali akan memperlambat konversi.
-- Memori naik seiring jumlah halaman. File ratusan halaman sebaiknya dikonversi per bagian.
-
-## Uji
-
-Uji unit format dan container:
+## Test
 
 ```sh
 npm run check
 ```
-
-Uji browser memakai Edge dan server pratinjau:
 
 ```sh
 node scripts/make-sample.mjs

@@ -99,9 +99,9 @@ export function bandWindows(pageHeight: number, bands: number, overlapPct: numbe
 function drawOverlay(ctx: CanvasRenderingContext2D, W: number, H: number, options: ConvertOptions, meta: PanelMeta, panel: number): void {
   const o = options.overlay;
   if (!o.time && !o.page && !o.name && !o.progress) return;
-  const left = [o.progress ? `${panel}/${meta.totalPanels}` : '', o.page ? `${meta.totalPages} hal` : ''].filter(Boolean).join(' · ');
+  const left = [o.progress ? `${panel}/${meta.totalPanels}` : '', o.page ? `${meta.totalPages} pages` : ''].filter(Boolean).join(' · ');
   const center = o.name ? (meta.name.length > 32 ? meta.name.slice(0, 31) + '…' : meta.name) : '';
-  const right = o.time ? new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '';
+  const right = o.time ? new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
 
   const pad = 8;
   const padX = 14;

@@ -1,16 +1,21 @@
 <!doctype html>
-<html lang="id">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>PDF ke XTC untuk Xteink X4</title>
-    <meta name="description" content="Potong PDF jadi panel XTC atau XTCH untuk Xteink X4. Semua diproses di browser, tanpa unggah." />
+    <title>PDF to XTC for Xteink X4</title>
+    <meta name="description" content="Split PDF pages into XTC or XTCH panels for Xteink X4. Runs locally in the browser, no upload." />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
   </head>
   <body>
     <header class="masthead">
-      <p class="wordmark">XTC Splitter</p>
-      <p class="tagline">Potong PDF jadi panel XTC/XTCH untuk Xteink X4 · lokal di browser, tanpa unggah, tanpa OCR</p>
+      <div class="masthead-row">
+        <div>
+          <p class="wordmark">XTC Splitter</p>
+          <p class="tagline">Split PDFs into XTC/XTCH panels for Xteink X4 · local in browser, no upload, no OCR</p>
+        </div>
+        <button type="button" id="theme-toggle" class="btn-sm theme-toggle" aria-label="Toggle theme">Dark mode</button>
+      </div>
     </header>
 
     <main>
@@ -19,20 +24,20 @@
 
           <form id="opts">
             <div class="field">
-              <label for="device">Perangkat</label>
+              <label for="device">Device</label>
               <select id="device" name="device">
                 <option value="480x800" selected>X4 / X4 Pro (480 × 800)</option>
                 <option value="528x792">X3 (528 × 792)</option>
-                <option value="custom">Kustom...</option>
+                <option value="custom">Custom...</option>
               </select>
               <div id="custom-size" class="size-row" hidden>
-                <label class="size-box">Lebar <input type="number" id="custom-w" min="100" max="2400" value="480" /></label>
-                <label class="size-box">Tinggi <input type="number" id="custom-h" min="100" max="2400" value="800" /></label>
+                <label class="size-box">Width <input type="number" id="custom-w" min="100" max="2400" value="480" /></label>
+                <label class="size-box">Height <input type="number" id="custom-h" min="100" max="2400" value="800" /></label>
               </div>
             </div>
 
             <fieldset class="field">
-              <legend>Orientasi panel</legend>
+              <legend>Orientation</legend>
               <div class="orient-row">
                 <div class="seg">
                   <label>
@@ -46,26 +51,26 @@
                 </div>
                 <label class="invert-toggle">
                   <input type="checkbox" name="invert" />
-                  <span>Balik 180°</span>
+                  <span>Flip 180°</span>
                 </label>
               </div>
             </fieldset>
 
             <fieldset class="field">
-              <legend>Bagi tiap halaman</legend>
+              <legend>Split per page</legend>
               <div class="seg">
                 <label><input type="radio" name="split" value="1" checked /><span>1</span></label>
                 <label><input type="radio" name="split" value="2" /><span>2</span></label>
                 <label><input type="radio" name="split" value="3" /><span>3</span></label>
                 <label><input type="radio" name="split" value="4" /><span>4</span></label>
               </div>
-              <p class="hint" id="split-hint">Satu halaman tetap satu panel.</p>
+              <p class="hint" id="split-hint">One page stays one panel.</p>
             </fieldset>
 
             <div class="field">
-              <label for="overlap">Tumpang tindih tiap sisi <output id="overlap-out" for="overlap">10%</output></label>
+              <label for="overlap">Overlap per side <output id="overlap-out" for="overlap">10%</output></label>
               <input type="range" id="overlap" name="overlap" min="0" max="25" step="1" value="10" />
-              <p class="hint" id="overlap-hint">Tambahan tinggi di tiap sisi potongan. Isi 0 kalau tidak perlu.</p>
+              <p class="hint" id="overlap-hint">Extra height on each side of a split. Set 0 if not needed.</p>
             </div>
 
             <div class="field">
@@ -76,29 +81,29 @@
                 <option value="sierra-lite">Sierra Lite</option>
                 <option value="burkes">Burkes</option>
                 <option value="bayer">Bayer 8 x 8</option>
-                <option value="ambang">Ambang, tanpa dithering</option>
+                <option value="ambang">Threshold (no dithering)</option>
               </select>
-              <p class="hint" id="dither-hint">Menebar selisih abu ke piksel sekitar, cocok untuk teks dan gambar.</p>
+              <p class="hint" id="dither-hint">Spreads gray error to nearby pixels. Good for mixed text and images.</p>
             </div>
 
             <fieldset class="field">
-              <legend>Format file</legend>
+              <legend>File format</legend>
               <div class="seg">
                 <label><input type="radio" name="bits" value="1" /><span>XTC <small>1-bit</small></span></label>
                 <label><input type="radio" name="bits" value="2" checked /><span>XTCH <small>2-bit</small></span></label>
               </div>
-              <p class="hint">XTC menyimpan hitam dan putih. XTCH menyimpan 4 tingkat abu.</p>
+              <p class="hint">XTC stores black and white. XTCH stores 4 gray levels.</p>
             </fieldset>
 
             <fieldset class="field">
-              <legend>Info di panel</legend>
+              <legend>Panel overlay</legend>
               <div class="checks">
-                <label><input type="checkbox" name="ov-time" checked /><span>Jam</span></label>
-                <label><input type="checkbox" name="ov-page" /><span>Jumlah halaman</span></label>
-                <label><input type="checkbox" name="ov-name" checked /><span>Nama file</span></label>
-                <label><input type="checkbox" name="ov-progress" checked /><span>Progres (halaman ini/total)</span></label>
+                <label><input type="checkbox" name="ov-time" checked /><span>Time</span></label>
+                <label><input type="checkbox" name="ov-page" /><span>Page count</span></label>
+                <label><input type="checkbox" name="ov-name" checked /><span>File name</span></label>
+                <label><input type="checkbox" name="ov-progress" checked /><span>Progress (current/total)</span></label>
               </div>
-              <p class="hint">Teks kecil di bawah panel. Kosongkan semua kalau tidak perlu.</p>
+              <p class="hint">Small text at the bottom of each panel. Uncheck all for none.</p>
             </fieldset>
           </form>
         </section>
@@ -106,39 +111,39 @@
         <section class="output" aria-labelledby="preview-title">
           <label class="drop" id="drop">
             <input type="file" id="file" accept=".pdf,application/pdf" aria-describedby="drop-hint" />
-            <span class="drop-title">Tarik PDF ke sini</span>
-            <span class="drop-sub" id="drop-hint">atau tekan untuk memilih file</span>
+            <span class="drop-title">Drop PDF here</span>
+            <span class="drop-sub" id="drop-hint">or click to choose a file</span>
           </label>
           <p class="file-note" id="file-note" hidden></p>
 
           <div class="preview-head">
-            <h2 id="preview-title">Pratinjau</h2>
+            <h2 id="preview-title">Preview</h2>
             <div class="page-nav">
-              <button type="button" id="prev-page" class="btn-sm" aria-label="Halaman sebelumnya">‹</button>
+              <button type="button" id="prev-page" class="btn-sm" aria-label="Previous page">‹</button>
               <span id="page-indicator">- / -</span>
-              <button type="button" id="next-page" class="btn-sm" aria-label="Halaman berikutnya">›</button>
+              <button type="button" id="next-page" class="btn-sm" aria-label="Next page">›</button>
             </div>
           </div>
           <div class="screen" id="screen">
-            <p class="screen-empty" id="empty">Belum ada panel. Pilih PDF dulu.</p>
+            <p class="screen-empty" id="empty">No panels yet. Pick a PDF first.</p>
             <div
               class="panels"
               id="panels"
               role="region"
-              aria-label="Pratinjau panel halaman 1"
+              aria-label="Page preview panels"
               tabindex="0"
               hidden
             ></div>
           </div>
-          <p class="screen-cap" id="cap">Ukuran panel mengikuti orientasi yang dipilih.</p>
+          <p class="screen-cap" id="cap">Panel size follows the selected orientation.</p>
 
           <div class="action-row">
-            <button class="btn" id="convert" type="button" disabled>Konversi ke XTCH</button>
-            <a class="btn btn-download" id="download" download hidden>Unduh</a>
+            <button class="btn" id="convert" type="button" disabled>Convert to XTCH</button>
+            <a class="btn btn-download" id="download" download hidden>Download</a>
           </div>
 
           <div class="progress" id="progress" hidden>
-            <div class="bar" id="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Progres konversi"></div>
+            <div class="bar" id="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Conversion progress"></div>
             <p class="progress-text" id="progress-text"></p>
           </div>
 
@@ -149,15 +154,15 @@
 
     <dialog id="info-dialog" class="lightbox">
       <div class="lightbox-bar">
-        <span class="lightbox-info">Info format & batasan</span>
-        <button type="button" id="info-close" class="btn-sm">Tutup</button>
+        <span class="lightbox-info">Format & limits</span>
+        <button type="button" id="info-close" class="btn-sm">Close</button>
       </div>
       <div class="info-body">
         <dl class="spec-dl">
-          <div><dt>Layar</dt><dd>X4/X4 Pro: 480×800. X3: 528×792. Bisa juga ukuran kustom.</dd></div>
-          <div><dt>Format</dt><dd>XTC (1-bit hitam/putih) atau XTCH (2-bit, 4 tingkat abu). Bitmap saja, teks tidak bisa dicari/copy.</dd></div>
-          <div><dt>Dithering</dt><dd>Mengubah abu-abu jadi pola titik agar gradasi/foto terbaca di e-ink. Tanpa dithering = potong keras.</dd></div>
-          <div><dt>Batas</dt><dd>Maks 65.535 panel per file. PDF terkunci sandi harus dibuka dulu. Semua proses lokal di browser.</dd></div>
+          <div><dt>Screen</dt><dd>X4/X4 Pro: 480×800. X3: 528×792. Custom size also supported.</dd></div>
+          <div><dt>Format</dt><dd>XTC (1-bit black/white) or XTCH (2-bit, 4 gray levels). Bitmap only, text is not searchable/copyable.</dd></div>
+          <div><dt>Dithering</dt><dd>Converts grayscale into dot patterns so gradients/photos remain readable on e-ink. No dithering = hard threshold.</dd></div>
+          <div><dt>Limits</dt><dd>Max 65,535 panels per file. Password-protected PDFs must be unlocked first. All processing is local.</dd></div>
         </dl>
       </div>
     </dialog>
@@ -167,10 +172,10 @@
       <div class="lightbox-bar">
         <span id="lightbox-info" class="lightbox-info"></span>
         <div class="page-nav">
-          <button type="button" id="lb-prev" class="btn-sm" aria-label="Halaman sebelumnya">‹</button>
+          <button type="button" id="lb-prev" class="btn-sm" aria-label="Previous page">‹</button>
           <span id="lb-page">- / -</span>
-          <button type="button" id="lb-next" class="btn-sm" aria-label="Halaman berikutnya">›</button>
-          <button type="button" id="lb-close" class="btn-sm">Tutup</button>
+          <button type="button" id="lb-next" class="btn-sm" aria-label="Next page">›</button>
+          <button type="button" id="lb-close" class="btn-sm">Close</button>
         </div>
       </div>
       <div class="lightbox-body" id="lightbox-body"></div>
@@ -178,9 +183,9 @@
 
     <footer>
       <p>
-        <button type="button" id="info-open" class="link-btn">Info format & batasan</button>
+        <button type="button" id="info-open" class="link-btn">Format & limits</button>
         <span aria-hidden="true">·</span>
-        Format <a href="https://github.com/varo6/xtcjs" rel="noreferrer">xtcjs</a> (MIT). Lokal di perangkat.
+        Format based on <a href="https://github.com/varo6/xtcjs" rel="noreferrer">xtcjs</a> (MIT). Local on device.
       </p>
     </footer>
 
