@@ -1,6 +1,6 @@
 import './style.css';
 import { openPdf, type OpenedPdf } from './pdf.ts';
-import { renderPanels, levelsToCanvas, TARGETS, type ConvertOptions, type Panel } from './convert.ts';
+import { renderPanels, levelsToCanvas, rotateCW, rotateCCW, rotate180, baseOrientation, getTarget, type ConvertOptions, type Panel, type Orientation } from './convert.ts';
 import { encodePage, buildXtc } from './xtc.ts';
 import type { DitherMode } from './dither.ts';
 
@@ -16,23 +16,42 @@ const overlap = $<HTMLInputElement>('#overlap');
 const overlapOut = $<HTMLOutputElement>('#overlap-out');
 const overlapHint = $<HTMLElement>('#overlap-hint');
 const ditherHint = $<HTMLElement>('#dither-hint');
+const deviceSel = $<HTMLSelectElement>('#device');
+const customSize = $<HTMLElement>('#custom-size');
+const customW = $<HTMLInputElement>('#custom-w');
+const customH = $<HTMLInputElement>('#custom-h');
+const portraitSize = $<HTMLElement>('#portrait-size');
+const landscapeSize = $<HTMLElement>('#landscape-size');
 const convertBtn = $<HTMLButtonElement>('#convert');
 const progress = $<HTMLElement>('#progress');
 const bar = $<HTMLElement>('#bar');
 const progressText = $<HTMLElement>('#progress-text');
 const statusEl = $<HTMLElement>('#status');
 const errorEl = $<HTMLElement>('#error');
-const resultEl = $<HTMLElement>('#result');
 const download = $<HTMLAnchorElement>('#download');
-const resultMeta = $<HTMLElement>('#result-meta');
 const screen = $<HTMLElement>('#screen');
 const empty = $<HTMLElement>('#empty');
 const panelsEl = $<HTMLElement>('#panels');
 const cap = $<HTMLElement>('#cap');
+const prevPageBtn = $<HTMLButtonElement>('#prev-page');
+const nextPageBtn = $<HTMLButtonElement>('#next-page');
+const pageIndicator = $<HTMLElement>('#page-indicator');
+const lightbox = $<HTMLDialogElement>('#lightbox');
+const lightboxBody = $<HTMLElement>('#lightbox-body');
+const lightboxInfo = $<HTMLElement>('#lightbox-info');
+const lbPrev = $<HTMLButtonElement>('#lb-prev');
+const lbNext = $<HTMLButtonElement>('#lb-next');
+const lbPage = $<HTMLElement>('#lb-page');
+const lbClose = $<HTMLButtonElement>('#lb-close');
+const infoDialog = $<HTMLDialogElement>('#info-dialog');
+const infoOpen = $<HTMLButtonElement>('#info-open');
+const infoClose = $<HTMLButtonElement>('#info-close');
 
 const DITHER_HINTS: Record<DitherMode, string> = {
   floyd: 'Menebar selisih abu ke piksel sekitar. Cocok untuk teks dan gambar bercampur.',
   atkinson: 'Error disebar lebih sedikit, hasil lebih kontras. Bagus untuk teks kecil.',
+  'sierra-lite': 'Lebih ringan dari Floyd, hasil bersih dan cepat.',
+  burkes: 'Mirip Stucki tapi lebih cepat, halus untuk foto/abu-abu.',
   bayer: 'Pola titik teratur, hasil paling stabil di layar e-ink.',
   ambang: 'Abu dipotong di satu nilai. Paling tajam, tapi foto bisa pecah.',
 };
@@ -44,21 +63,57 @@ let busy = false;
 let previewJob = 0;
 let loadJob = 0;
 let downloadUrl: string | null = null;
+let previewPage = 1;
+
+function readDevice(): { deviceW: number; deviceH: number } {
+  if (deviceSel.value === 'custom') {
+    return { deviceW: Math.max(100, Number(customW.value) || 480), deviceH: Math.max(100, Number(customH.value) || 800) };
+  }
+  const [w, h] = deviceSel.value.split('x').map(Number);
+  return { deviceW: w || 480, deviceH: h || 800 };
+}
 
 function readOptions(): ConvertOptions {
   const data = new FormData(form);
+  const dev = readDevice();
+  const base = String(data.get('orientation') ?? 'portrait') === 'landscape' ? 'landscape' : 'portrait';
+  const inv = data.get('invert') === 'on';
+  const o = (inv ? `${base}-inverted` : base) as Orientation;
+  form.dataset.invert = inv ? 'true' : 'false';
   return {
     split: Math.min(4, Math.max(1, Number(data.get('split') ?? 1))),
-    orientation: data.get('orientation') === 'landscape' ? 'landscape' : 'portrait',
+    orientation: o,
     overlapPct: Number(overlap.value),
     dither: (data.get('dither') ?? 'floyd') as DitherMode,
     bits: Number(data.get('bits')) === 2 ? 2 : 1,
+    deviceW: dev.deviceW,
+    deviceH: dev.deviceH,
+    overlay: {
+      time: data.get('ov-time') === 'on',
+      page: data.get('ov-page') === 'on',
+      name: data.get('ov-name') === 'on',
+      progress: data.get('ov-progress') === 'on',
+    },
   };
+}
+
+function updatePageNav(): void {
+  const total = pageCount || 1;
+  previewPage = Math.min(Math.max(1, previewPage), total);
+  pageIndicator.textContent = `${pageCount ? previewPage : '-'} / ${pageCount || '-'}`;
+  prevPageBtn.disabled = !pdf || busy || previewPage <= 1;
+  nextPageBtn.disabled = !pdf || busy || previewPage >= pageCount;
+  if (lightbox.open) syncLightboxNav();
 }
 
 function updateLabels(): void {
   const options = readOptions();
   const single = options.split === 1;
+  customSize.hidden = deviceSel.value !== 'custom';
+  const p = getTarget({ orientation: 'portrait', deviceW: options.deviceW, deviceH: options.deviceH });
+  const l = getTarget({ orientation: 'landscape', deviceW: options.deviceW, deviceH: options.deviceH });
+  portraitSize.textContent = `${p.width} x ${p.height}`;
+  landscapeSize.textContent = `${l.width} x ${l.height}`;
 
   overlapOut.textContent = `${options.overlapPct}%`;
   overlap.disabled = single;
@@ -72,16 +127,15 @@ function updateLabels(): void {
       (options.split > 1 ? ' Tiap potongan dibaca berurutan dari atas ke bawah.' : '')
     : 'Satu halaman tetap satu panel.';
 
-  convertBtn.textContent = pageCount
-    ? `Konversi ${pageCount} halaman jadi ${pageCount * options.split} panel`
-    : 'Konversi ke XTC';
+  convertBtn.textContent = `Konversi ke ${options.bits === 2 ? 'XTCH' : 'XTC'}`;
   convertBtn.disabled = pageCount === 0 || busy;
+  updatePageNav();
 }
 
 function clearResult(): void {
   if (downloadUrl) URL.revokeObjectURL(downloadUrl);
   downloadUrl = null;
-  resultEl.hidden = true;
+  download.hidden = true;
   download.removeAttribute('href');
 }
 
@@ -137,29 +191,54 @@ function debounce(fn: () => void, ms: number): () => void {
   };
 }
 
-function drawPanels(options: ConvertOptions, panels: Panel[]): void {
-  const figures = panels.map((panel, index) => {
+function renderFigures(options: ConvertOptions, panels: Panel[], clickable: boolean): HTMLElement[] {
+  return panels.map((panel, index) => {
     const figure = document.createElement('figure');
     figure.className = 'panel';
-
-    const canvas = levelsToCanvas(panel, options.bits === 2 ? 3 : 1);
+    let p = panel;
+    if (options.orientation.endsWith('inverted')) p = rotate180(p.levels, p.width, p.height);
+    const preview = baseOrientation(options.orientation) === 'landscape' ? rotateCW(p.levels, p.width, p.height) : p;
+    const canvas = levelsToCanvas(preview, options.bits === 2 ? 3 : 1);
     canvas.setAttribute('aria-hidden', 'true');
-
+    if (clickable) canvas.addEventListener('click', () => openLightbox(options, panels));
     const caption = document.createElement('figcaption');
     caption.textContent = `Panel ${index + 1}`;
-
     figure.append(canvas, caption);
     return figure;
   });
+}
 
-  panelsEl.replaceChildren(...figures);
+function syncLightboxNav(): void {
+  lbPage.textContent = `${pageCount ? previewPage : '-'} / ${pageCount || '-'}`;
+  lbPrev.disabled = !pdf || busy || previewPage <= 1;
+  lbNext.disabled = !pdf || busy || previewPage >= pageCount;
+  lightboxInfo.textContent = pageCount ? `Halaman ${previewPage} dari ${pageCount}` : '';
+}
+
+function openLightbox(options: ConvertOptions, panels: Panel[]): void {
+  lightboxBody.dataset.orient = baseOrientation(options.orientation);
+  lightboxBody.replaceChildren(...renderFigures(options, panels, false));
+  syncLightboxNav();
+  if (!lightbox.open) lightbox.showModal();
+}
+
+function drawPanels(options: ConvertOptions, panels: Panel[]): void {
+  panelsEl.replaceChildren(...renderFigures(options, panels, true));
   empty.hidden = true;
   panelsEl.hidden = false;
+  panelsEl.scrollLeft = 0;
 
-  const target = TARGETS[options.orientation];
+  const target = getTarget(options);
   cap.textContent =
-    `Halaman 1 dari ${pageCount}. ${panels.length} panel per halaman, ` +
+    `Halaman ${previewPage} dari ${pageCount}. ${panels.length} panel per halaman, ` +
     `${target.width} x ${target.height} piksel.`;
+
+  if (lightbox.open) {
+    lightboxBody.dataset.orient = baseOrientation(options.orientation);
+    lightboxBody.replaceChildren(...renderFigures(options, panels, false));
+    lightboxBody.scrollLeft = 0;
+    syncLightboxNav();
+  }
 }
 
 async function refreshPreview(): Promise<void> {
@@ -167,12 +246,13 @@ async function refreshPreview(): Promise<void> {
   const job = ++previewJob;
   const doc = pdf.doc;
   const options = readOptions();
-  screen.dataset.orient = options.orientation;
+  screen.dataset.orient = baseOrientation(options.orientation);
+  updatePageNav();
   showScreenMessage('Menyiapkan pratinjau...');
 
   try {
-    const page = await doc.getPage(1);
-    const panels = await renderPanels(page, options);
+    const page = await doc.getPage(previewPage);
+    const panels = await renderPanels(page, options, { name: docName, page: previewPage, totalPages: doc.numPages, totalPanels: doc.numPages * options.split });
     if (job !== previewJob) return;
     drawPanels(options, panels);
   } catch (error) {
@@ -220,6 +300,7 @@ async function loadFile(file: File): Promise<void> {
     pdf = opened;
     pageCount = pdf.doc.numPages;
     docName = file.name.replace(/\.pdf$/i, '');
+    previewPage = 1;
     fileNote.textContent = `${file.name} · ${pageCount} halaman · ${formatBytes(file.size)}`;
     fileNote.hidden = false;
     statusEl.textContent = 'PDF siap diubah.';
@@ -229,6 +310,7 @@ async function loadFile(file: File): Promise<void> {
     if (job !== loadJob) return;
     pdf = null;
     pageCount = 0;
+    previewPage = 1;
     fileNote.hidden = true;
     statusEl.textContent = '';
     updateLabels();
@@ -258,6 +340,7 @@ async function convert(): Promise<void> {
   fileInput.disabled = true;
   drop.dataset.busy = 'true';
   convertBtn.disabled = true;
+  updatePageNav();
   clearError();
   clearResult();
   progress.hidden = false;
@@ -269,7 +352,7 @@ async function convert(): Promise<void> {
   try {
     for (let index = 1; index <= total; index++) {
       const page = await doc.getPage(index);
-      const panels = await renderPanels(page, options);
+      const panels = await renderPanels(page, options, { name: docName, page: index, totalPages: total, totalPanels: panelCount });
       page.cleanup();
       for (const panel of panels) {
         pages.push(encodePage(panel.levels, panel.width, panel.height, options.bits));
@@ -285,9 +368,9 @@ async function convert(): Promise<void> {
 
     download.href = downloadUrl;
     download.download = filename;
-    download.textContent = `Unduh ${filename}`;
-    resultMeta.textContent = `${pages.length} panel, ${formatBytes(blob.size)}.`;
-    resultEl.hidden = false;
+    download.textContent = 'Unduh';
+    download.hidden = false;
+    download.scrollIntoView?.({ block: 'nearest' });
 
     setProgress(100, `${pages.length} panel siap`);
     statusEl.textContent = 'Selesai. File siap diunduh.';
@@ -300,16 +383,19 @@ async function convert(): Promise<void> {
     fileInput.disabled = false;
     delete drop.dataset.busy;
     convertBtn.disabled = !pdf;
+    updatePageNav();
   }
 }
 
-form.addEventListener('input', () => {
+const onFormChange = () => {
   if (busy) return;
   updateLabels();
-  screen.dataset.orient = readOptions().orientation;
+  screen.dataset.orient = baseOrientation(readOptions().orientation);
   if (pdf) schedulePreview();
   else clearResult();
-});
+};
+form.addEventListener('input', onFormChange);
+form.addEventListener('change', onFormChange);
 
 fileInput.addEventListener('change', () => {
   const file = fileInput.files?.[0];
@@ -328,7 +414,25 @@ drop.addEventListener('drop', onDrop);
 window.addEventListener('dragover', (event) => event.preventDefault());
 window.addEventListener('drop', (event) => event.preventDefault());
 
+prevPageBtn.addEventListener('click', () => {
+  if (!pdf || busy || previewPage <= 1) return;
+  previewPage--;
+  void refreshPreview();
+});
+nextPageBtn.addEventListener('click', () => {
+  if (!pdf || busy || previewPage >= pageCount) return;
+  previewPage++;
+  void refreshPreview();
+});
+lbPrev.addEventListener('click', () => { if (!pdf || busy || previewPage <= 1) return; previewPage--; void refreshPreview(); });
+lbNext.addEventListener('click', () => { if (!pdf || busy || previewPage >= pageCount) return; previewPage++; void refreshPreview(); });
+lbClose.addEventListener('click', () => lightbox.close());
+lightbox.addEventListener('click', (e) => { if (e.target === lightbox) lightbox.close(); });
+infoOpen.addEventListener('click', () => infoDialog.showModal());
+infoClose.addEventListener('click', () => infoDialog.close());
+infoDialog.addEventListener('click', (e) => { if (e.target === infoDialog) infoDialog.close(); });
+
 convertBtn.addEventListener('click', () => void convert());
 
 updateLabels();
-screen.dataset.orient = readOptions().orientation;
+screen.dataset.orient = baseOrientation(readOptions().orientation);

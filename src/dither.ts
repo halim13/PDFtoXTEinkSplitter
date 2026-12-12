@@ -1,7 +1,7 @@
 // Grayscale dithering for 1-bit (XTG) and 2-bit (XTH) e-ink pages.
 // Output levels: 0 = paper white, max = black.
 
-export type DitherMode = 'ambang' | 'bayer' | 'floyd' | 'atkinson';
+export type DitherMode = 'ambang' | 'bayer' | 'floyd' | 'atkinson' | 'sierra-lite' | 'burkes';
 
 const BAYER_8 = [
   0, 32, 8, 40, 2, 34, 10, 42,
@@ -13,6 +13,15 @@ const BAYER_8 = [
   15, 47, 7, 39, 13, 45, 5, 37,
   63, 31, 55, 23, 61, 29, 53, 21,
 ];
+
+type Kernel = Array<[number, number, number]>;
+
+const KERNELS: Record<string, { k: Kernel; div: number }> = {
+  floyd: { div: 16, k: [[1, 0, 7], [-1, 1, 3], [0, 1, 5], [1, 1, 1]] },
+  atkinson: { div: 8, k: [[1, 0, 1], [2, 0, 1], [-1, 1, 1], [0, 1, 1], [1, 1, 1], [0, 2, 1]] },
+  'sierra-lite': { div: 4, k: [[1, 0, 2], [-1, 1, 1], [0, 1, 1]] },
+  burkes: { div: 32, k: [[1, 0, 8], [2, 0, 4], [-2, 1, 2], [-1, 1, 4], [0, 1, 8], [1, 1, 4], [2, 1, 2]] },
+};
 
 export function dither(
   rgba: Uint8ClampedArray,
@@ -26,9 +35,7 @@ export function dither(
 
   if (mode === 'ambang') return threshold(gray, levels);
   if (mode === 'bayer') return ordered(gray, width, height, levels);
-
-  // Error diffusion needs a mutable float buffer.
-  return diffuse(gray, width, height, levels, mode === 'atkinson');
+  return diffuse(gray, width, height, levels, KERNELS[mode] ?? KERNELS.floyd);
 }
 
 function toGray(rgba: Uint8ClampedArray, width: number, height: number): Float32Array {
@@ -73,15 +80,10 @@ function diffuse(
   width: number,
   height: number,
   levels: number,
-  atkinson: boolean,
+  kernel: { k: Kernel; div: number },
 ): Uint8Array {
   const out = new Uint8Array(gray.length);
   const step = 255 / (levels - 1);
-
-  const spread = (x: number, y: number, error: number, weight: number) => {
-    if (x < 0 || x >= width || y < 0 || y >= height) return;
-    gray[y * width + x] += error * weight;
-  };
 
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
@@ -90,20 +92,11 @@ function diffuse(
       const level = clampLevel(quantize(old, levels), levels);
       out[i] = level;
       const error = old - (levels - 1 - level) * step;
-
-      if (atkinson) {
-        // Atkinson spreads 6/8 of the error, which keeps small text crisp.
-        spread(x + 1, y, error, 1 / 8);
-        spread(x + 2, y, error, 1 / 8);
-        spread(x - 1, y + 1, error, 1 / 8);
-        spread(x, y + 1, error, 1 / 8);
-        spread(x + 1, y + 1, error, 1 / 8);
-        spread(x, y + 2, error, 1 / 8);
-      } else {
-        spread(x + 1, y, error, 7 / 16);
-        spread(x - 1, y + 1, error, 3 / 16);
-        spread(x, y + 1, error, 5 / 16);
-        spread(x + 1, y + 1, error, 1 / 16);
+      for (const [dx, dy, w] of kernel.k) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (nx < 0 || nx >= width || ny < 0 || ny >= height) continue;
+        gray[ny * width + nx] += (error * w) / kernel.div;
       }
     }
   }

@@ -1,23 +1,77 @@
 import type { PDFPageProxy } from 'pdfjs-dist';
 import { dither, type DitherMode } from './dither.ts';
 
+export interface OverlayOptions {
+  time: boolean;
+  page: boolean;
+  name: boolean;
+  progress: boolean;
+}
+
+export type Orientation = 'portrait' | 'landscape' | 'portrait-inverted' | 'landscape-inverted';
+
 export interface ConvertOptions {
   split: number;
-  orientation: 'portrait' | 'landscape';
+  orientation: Orientation;
   overlapPct: number;
   dither: DitherMode;
   bits: 1 | 2;
+  deviceW: number;
+  deviceH: number;
+  overlay: OverlayOptions;
 }
 
-export const TARGETS = {
-  portrait: { label: 'Portrait', width: 480, height: 800 },
-  landscape: { label: 'Landscape', width: 800, height: 480 },
-} as const;
+export function baseOrientation(o: Orientation): 'portrait' | 'landscape' {
+  return o.startsWith('landscape') ? 'landscape' : 'portrait';
+}
+
+export function getTarget(options: Pick<ConvertOptions, 'orientation' | 'deviceW' | 'deviceH'>) {
+  const w = Math.max(100, Math.floor(options.deviceW || 480));
+  const h = Math.max(100, Math.floor(options.deviceH || 800));
+  const portrait = w <= h ? { width: w, height: h } : { width: h, height: w };
+  return baseOrientation(options.orientation) === 'landscape'
+    ? { label: 'Landscape', width: portrait.height, height: portrait.width }
+    : { label: 'Portrait', width: portrait.width, height: portrait.height };
+}
 
 export interface Panel {
   levels: Uint8Array;
   width: number;
   height: number;
+}
+
+export interface PanelMeta {
+  name: string;
+  page: number;
+  totalPages: number;
+  totalPanels: number;
+}
+
+// Xteink buffer native 480x800; landscape content pre-rotated into it.
+export function rotateCW(levels: Uint8Array, w: number, h: number): Panel {
+  const out = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      out[x * h + (h - 1 - y)] = levels[y * w + x];
+    }
+  }
+  return { levels: out, width: h, height: w };
+}
+
+export function rotateCCW(levels: Uint8Array, w: number, h: number): Panel {
+  const out = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      out[(w - 1 - x) * h + y] = levels[y * w + x];
+    }
+  }
+  return { levels: out, width: h, height: w };
+}
+
+export function rotate180(levels: Uint8Array, w: number, h: number): Panel {
+  const out = new Uint8Array(levels.length);
+  for (let i = 0, j = levels.length - 1; i < levels.length; i++, j--) out[i] = levels[j];
+  return { levels: out, width: w, height: h };
 }
 
 export interface BandWindow {
@@ -42,6 +96,29 @@ export function bandWindows(pageHeight: number, bands: number, overlapPct: numbe
   }));
 }
 
+function drawOverlay(ctx: CanvasRenderingContext2D, W: number, H: number, options: ConvertOptions, meta: PanelMeta, panel: number): void {
+  const o = options.overlay;
+  if (!o.time && !o.page && !o.name && !o.progress) return;
+  const left = [o.progress ? `${panel}/${meta.totalPanels}` : '', o.page ? `${meta.totalPages} hal` : ''].filter(Boolean).join(' · ');
+  const center = o.name ? (meta.name.length > 32 ? meta.name.slice(0, 31) + '…' : meta.name) : '';
+  const right = o.time ? new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '';
+
+  const pad = 8;
+  const padX = 14;
+  const fontSize = 14;
+  const boxH = fontSize + pad * 2;
+  const y = H - boxH;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, y, W, boxH);
+  ctx.fillStyle = '#000000';
+  ctx.font = `${fontSize}px sans-serif`;
+  ctx.textBaseline = 'bottom';
+  const ty = H - pad;
+  if (left) { ctx.textAlign = 'left'; ctx.fillText(left, padX, ty); }
+  if (center) { ctx.textAlign = 'center'; ctx.fillText(center, W / 2, ty, W - padX * 2); }
+  if (right) { ctx.textAlign = 'right'; ctx.fillText(right, W - padX, ty); }
+}
+
 /**
  * Render one PDF page and cut it into `split` screen-sized panels.
  * Neighbouring panels share `overlapPct` of a band, so a line on a cut stays readable.
@@ -49,9 +126,10 @@ export function bandWindows(pageHeight: number, bands: number, overlapPct: numbe
 export async function renderPanels(
   page: PDFPageProxy,
   options: ConvertOptions,
+  meta?: PanelMeta,
 ): Promise<Panel[]> {
   const base = page.getViewport({ scale: 1 });
-  const { width: W, height: H } = TARGETS[options.orientation];
+  const { width: W, height: H } = getTarget(options);
   const bands = Math.max(1, Math.floor(options.split));
   const windows = bandWindows(base.height, bands, options.overlapPct);
   const windowHeight = Math.max(...windows.map((w) => w.bottom - w.top));
@@ -80,10 +158,10 @@ export async function renderPanels(
     const bottom = Math.round(windows[i].bottom * scale);
     const cropHeight = Math.max(1, bottom - top);
 
-    const panel = document.createElement('canvas');
-    panel.width = W;
-    panel.height = H;
-    const ctx = panel.getContext('2d', { willReadFrequently: true })!;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, W, H);
 
@@ -97,12 +175,14 @@ export async function renderPanels(
       drawWidth, drawHeight,
     );
 
+    if (meta) drawOverlay(ctx, W, H, options, meta, (meta.page - 1) * bands + i + 1);
+
     const image = ctx.getImageData(0, 0, W, H);
-    panels.push({
-      levels: dither(image.data, W, H, options.dither, options.bits),
-      width: W,
-      height: H,
-    });
+    const levels = dither(image.data, W, H, options.dither, options.bits);
+    // Device buffer native portrait; rotate landscape content into it.
+    let panel: Panel = baseOrientation(options.orientation) === 'landscape' ? rotateCCW(levels, W, H) : { levels, width: W, height: H };
+    if (options.orientation.endsWith('inverted')) panel = rotate180(panel.levels, panel.width, panel.height);
+    panels.push(panel);
   }
 
   sheet.width = 0;
