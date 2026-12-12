@@ -104,7 +104,7 @@ a:hover {
   justify-content: space-between;
   gap: 16px;
 }
-.theme-toggle { white-space: nowrap; }
+.theme-toggle { width: 36px; min-width: 36px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 
 .wordmark {
   margin: 0;
@@ -734,15 +734,34 @@ footer {
   font-size: 0.8rem;
 }
 
+.menu-toggle { display: none; gap: 8px; align-items: center; }
+.menu-toggle svg { flex: 0 0 auto; }
+.drawer-head { display: none; }
+.drawer-backdrop { position: fixed; inset: 0; background: rgba(25, 24, 17, 0.45); z-index: 40; }
+
 @media (max-width: 900px) {
+  .menu-toggle { display: inline-flex; margin-bottom: 14px; }
+  .drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; font-weight: 600; }
+  .controls {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: min(88vw, 380px);
+    overflow-y: auto;
+    background: var(--paper);
+    border-right: 1px solid var(--rule);
+    padding: 16px;
+    z-index: 50;
+    transform: translateX(-105%);
+    transition: transform 180ms ease;
+  }
+  .controls[data-open="true"] { transform: translateX(0); box-shadow: 8px 0 24px rgba(0,0,0,0.12); }
   .work {
     grid-template-columns: minmax(0, 1fr);
-    gap: 40px;
+    gap: 24px;
   }
-
-  .output {
-    position: static;
-  }
+  .output { position: static; }
 }
 
 @media (max-width: 520px) {

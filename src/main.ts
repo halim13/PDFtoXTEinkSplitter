@@ -49,10 +49,19 @@ const infoDialog = $<HTMLDialogElement>('#info-dialog');
 const infoOpen = $<HTMLButtonElement>('#info-open');
 const infoClose = $<HTMLButtonElement>('#info-close');
 const themeToggle = $<HTMLButtonElement>('#theme-toggle');
+const menuToggle = $<HTMLButtonElement>('#menu-toggle');
+const controls = $<HTMLElement>('#controls');
+const drawerBackdrop = $<HTMLElement>('#drawer-backdrop');
+const drawerClose = $<HTMLButtonElement>('#drawer-close');
 
 function applyTheme(theme: 'light' | 'dark'): void {
   document.documentElement.dataset.theme = theme;
-  themeToggle.textContent = theme === 'dark' ? 'Light mode' : 'Dark mode';
+  const dark = theme === 'dark';
+  themeToggle.innerHTML = dark
+    ? '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M4.2 4.2l1.8 1.8M18 18l1.8 1.8M2 12h2.5M19.5 12H22M4.2 19.8 6 18M18 6l1.8-1.8"/></svg>'
+    : '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M14.5 3a8.5 8.5 0 1 0 6.5 14A7 7 0 0 1 14.5 3Z"/></svg>';
+  themeToggle.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
+  themeToggle.title = dark ? 'Light mode' : 'Dark mode';
 }
 
 function initTheme(): void {
@@ -527,6 +536,20 @@ themeToggle.addEventListener('click', () => {
 
 convertBtn.addEventListener('click', () => void convert());
 
+function openDrawer(open: boolean): void {
+  const mobile = window.matchMedia('(max-width: 900px)').matches;
+  const show = mobile && open;
+  controls.dataset.open = show ? 'true' : 'false';
+  menuToggle.setAttribute('aria-expanded', show ? 'true' : 'false');
+  drawerBackdrop.hidden = !show;
+}
+
+menuToggle.addEventListener('click', () => openDrawer(controls.dataset.open !== 'true'));
+drawerClose.addEventListener('click', () => openDrawer(false));
+drawerBackdrop.addEventListener('click', () => openDrawer(false));
+window.matchMedia('(max-width: 900px)').addEventListener('change', () => openDrawer(false));
+
 initTheme();
 updateLabels();
 screen.dataset.orient = baseOrientation(readOptions().orientation);
+openDrawer(false);
