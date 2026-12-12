@@ -12,6 +12,8 @@ const fileInput = $<HTMLInputElement>('#file');
 const fileNote = $<HTMLElement>('#file-note');
 const form = $<HTMLFormElement>('#opts');
 const splitHint = $<HTMLElement>('#split-hint');
+const keepPagesInput = $<HTMLInputElement>('#keep-pages');
+const keepPageToggle = $<HTMLInputElement>('#keep-page-toggle');
 const overlap = $<HTMLInputElement>('#overlap');
 const overlapOut = $<HTMLOutputElement>('#overlap-out');
 const overlapHint = $<HTMLElement>('#overlap-hint');
@@ -87,6 +89,37 @@ function readDevice(): { deviceW: number; deviceH: number } {
   return { deviceW: w || 480, deviceH: h || 800 };
 }
 
+function parsePageSet(text: string, max: number): Set<number> {
+  const out = new Set<number>();
+  for (const part of text.split(',')) {
+    const s = part.trim();
+    if (!s) continue;
+    const m = s.match(/^(\d+)(?:\s*-\s*(\d+))?$/);
+    if (!m) continue;
+    let a = Number(m[1]);
+    let b = Number(m[2] ?? m[1]);
+    if (a > b) [a, b] = [b, a];
+    for (let i = Math.max(1, a); i <= Math.min(max, b); i++) out.add(i);
+  }
+  return out;
+}
+
+function optionsForPage(options: ConvertOptions, page: number, keep: Set<number>): ConvertOptions {
+  return keep.has(page) ? { ...options, split: 1, orientation: 'portrait' } : options;
+}
+
+function panelCountFor(total: number, split: number, keep: Set<number>): number {
+  let n = 0;
+  for (let i = 1; i <= total; i++) n += keep.has(i) ? 1 : split;
+  return n;
+}
+
+function panelBaseFor(page: number, split: number, keep: Set<number>): number {
+  let n = 1;
+  for (let i = 1; i < page; i++) n += keep.has(i) ? 1 : split;
+  return n;
+}
+
 function readOptions(): ConvertOptions {
   const data = new FormData(form);
   const dev = readDevice();
@@ -118,10 +151,32 @@ function updatePageNav(): void {
   prevPageBtn.disabled = !pdf || busy || previewPage <= 1;
   nextPageBtn.disabled = !pdf || busy || previewPage >= pageCount;
   if (lightbox.open) syncLightboxNav();
+  syncKeepToggle();
+}
+
+function compressRanges(pages: number[]): string {
+  const out: string[] = [];
+  for (let i = 0; i < pages.length; ) {
+    let j = i;
+    while (j + 1 < pages.length && pages[j + 1] === pages[j] + 1) j++;
+    out.push(i === j ? String(pages[i]) : `${pages[i]}-${pages[j]}`);
+    i = j + 1;
+  }
+  return out.join(', ');
+}
+
+function readKeep(): Set<number> {
+  return parsePageSet(keepPagesInput.value, pageCount || 99999);
+}
+
+function syncKeepToggle(): void {
+  keepPageToggle.checked = pageCount > 0 && readKeep().has(previewPage);
+  keepPageToggle.disabled = !pdf || busy;
 }
 
 function updateLabels(): void {
   const options = readOptions();
+  const keep = readKeep();
   const single = options.split === 1;
   customSize.hidden = deviceSel.value !== 'custom';
   const p = getTarget({ orientation: 'portrait', deviceW: options.deviceW, deviceH: options.deviceH });
@@ -136,9 +191,9 @@ function updateLabels(): void {
     : 'Extra height on each side of a split. Set 0 if not needed.';
   ditherHint.textContent = DITHER_HINTS[options.dither];
 
+  const totalPanels = pageCount ? panelCountFor(pageCount, options.split, keep) : 0;
   splitHint.textContent = pageCount
-    ? `${pageCount} pages → ${pageCount * options.split} panels.` +
-      (options.split > 1 ? ' Each slice is read top to bottom.' : '')
+    ? `${pageCount} pages → ${totalPanels} panels.` + (options.split > 1 ? ' Each slice is read top to bottom.' : '')
     : 'One page stays one panel.';
 
   convertBtn.textContent = `Convert to ${options.bits === 2 ? 'XTCH' : 'XTC'}`;
@@ -260,15 +315,18 @@ async function refreshPreview(): Promise<void> {
   const job = ++previewJob;
   const doc = pdf.doc;
   const options = readOptions();
-  screen.dataset.orient = baseOrientation(options.orientation);
+  const keep = readKeep();
+  const pageOptions = optionsForPage(options, previewPage, keep);
+  screen.dataset.orient = baseOrientation(pageOptions.orientation);
   updatePageNav();
   showScreenMessage('Preparing preview...');
 
   try {
     const page = await doc.getPage(previewPage);
-    const panels = await renderPanels(page, options, { name: docName, page: previewPage, totalPages: doc.numPages, totalPanels: doc.numPages * options.split });
+    const totalPanels = panelCountFor(doc.numPages, options.split, keep);
+    const panels = await renderPanels(page, pageOptions, { name: docName, page: previewPage, totalPages: doc.numPages, totalPanels, panelBase: panelBaseFor(previewPage, options.split, keep) });
     if (job !== previewJob) return;
-    drawPanels(options, panels);
+    drawPanels(pageOptions, panels);
   } catch (error) {
     if (job !== previewJob) return;
     showScreenMessage('Preview failed.');
@@ -291,7 +349,7 @@ async function loadFile(file: File): Promise<void> {
 
   const signature = String.fromCharCode(...bytes.subarray(0, 4));
   if (signature !== '%PDF') {
-    showError('File ini tidak diawali penanda %PDF, jadi tidak bisa dibaca.');
+    showError('This file does not start with %PDF and cannot be read.');
     return;
   }
 
@@ -338,8 +396,9 @@ async function convert(): Promise<void> {
   if (!pdf || busy) return;
   const doc = pdf.doc;
   const options = readOptions();
+  const keep = readKeep();
   const total = doc.numPages;
-  const panelCount = total * options.split;
+  const panelCount = panelCountFor(total, options.split, keep);
 
   if (panelCount > 0xffff) {
     showError(
@@ -364,14 +423,17 @@ async function convert(): Promise<void> {
   const pages: ArrayBuffer[] = [];
 
   try {
+    let panelBase = 1;
     for (let index = 1; index <= total; index++) {
       const page = await doc.getPage(index);
-      const panels = await renderPanels(page, options, { name: docName, page: index, totalPages: total, totalPanels: panelCount });
+      const pageOptions = optionsForPage(options, index, keep);
+      const panels = await renderPanels(page, pageOptions, { name: docName, page: index, totalPages: total, totalPanels: panelCount, panelBase });
       page.cleanup();
       for (const panel of panels) {
         pages.push(encodePage(panel.levels, panel.width, panel.height, options.bits));
       }
-      setProgress((index / total) * 100, `Page ${index} of ${total}, ${index * options.split} panels`);
+      panelBase += panels.length;
+      setProgress((index / total) * 100, `Page ${index} of ${total}, ${panelBase - 1} panels`);
       await nextTick();
     }
 
@@ -404,12 +466,23 @@ async function convert(): Promise<void> {
 const onFormChange = () => {
   if (busy) return;
   updateLabels();
-  screen.dataset.orient = baseOrientation(readOptions().orientation);
+  const o = readOptions();
+  const keep = readKeep();
+  screen.dataset.orient = baseOrientation(optionsForPage(o, previewPage, keep).orientation);
   if (pdf) schedulePreview();
   else clearResult();
 };
 form.addEventListener('input', onFormChange);
 form.addEventListener('change', onFormChange);
+
+keepPageToggle.addEventListener('change', () => {
+  if (!pdf || busy) return;
+  const keep = readKeep();
+  if (keepPageToggle.checked) keep.add(previewPage); else keep.delete(previewPage);
+  keepPagesInput.value = compressRanges([...keep].sort((a, b) => a - b));
+  updateLabels();
+  void refreshPreview();
+});
 
 fileInput.addEventListener('change', () => {
   const file = fileInput.files?.[0];

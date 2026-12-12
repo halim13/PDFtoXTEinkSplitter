@@ -68,6 +68,12 @@
             </fieldset>
 
             <div class="field">
+              <label for="keep-pages">Full portrait pages (no split)</label>
+              <input type="text" id="keep-pages" name="keep-pages" placeholder="e.g. 1, 4-6" />
+              <p class="hint">These pages stay portrait and unsplit. Leave empty for none.</p>
+            </div>
+
+            <div class="field">
               <label for="overlap">Overlap per side <output id="overlap-out" for="overlap">10%</output></label>
               <input type="range" id="overlap" name="overlap" min="0" max="25" step="1" value="10" />
               <p class="hint" id="overlap-hint">Extra height on each side of a split. Set 0 if not needed.</p>
@@ -124,6 +130,7 @@
               <button type="button" id="next-page" class="btn-sm" aria-label="Next page">›</button>
             </div>
           </div>
+          <label class="keep-toggle"><input type="checkbox" id="keep-page-toggle" /><span>Keep this page full (portrait, no split)</span></label>
           <div class="screen" id="screen">
             <p class="screen-empty" id="empty">No panels yet. Pick a PDF first.</p>
             <div

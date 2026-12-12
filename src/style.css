@@ -408,6 +408,16 @@ main {
   cursor: pointer;
 }
 
+.keep-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: var(--muted);
+  cursor: pointer;
+}
+.keep-toggle input { width: 16px; height: 16px; accent-color: var(--accent); }
+
 .size-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -419,7 +429,8 @@ main {
   font-size: 0.8rem;
   color: var(--muted);
 }
-.size-box input {
+.size-box input,
+input[type="text"] {
   width: 100%;
   min-height: 40px;
   padding: 6px 8px;
@@ -427,6 +438,7 @@ main {
   background: var(--surface);
   color: var(--ink);
   font: inherit;
+  font-size: 0.9rem;
 }
 
 select {

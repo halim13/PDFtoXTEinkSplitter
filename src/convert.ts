@@ -45,6 +45,7 @@ export interface PanelMeta {
   page: number;
   totalPages: number;
   totalPanels: number;
+  panelBase: number;
 }
 
 // Xteink buffer native 480x800; landscape content pre-rotated into it.
@@ -175,7 +176,7 @@ export async function renderPanels(
       drawWidth, drawHeight,
     );
 
-    if (meta) drawOverlay(ctx, W, H, options, meta, (meta.page - 1) * bands + i + 1);
+    if (meta) drawOverlay(ctx, W, H, options, meta, meta.panelBase + i);
 
     const image = ctx.getImageData(0, 0, W, H);
     const levels = dither(image.data, W, H, options.dither, options.bits);
