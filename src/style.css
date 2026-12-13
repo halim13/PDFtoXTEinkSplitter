@@ -93,17 +93,22 @@ a:hover {
 }
 
 .masthead {
-  max-width: 1120px;
-  margin: 0 auto;
-  padding: 28px 24px 18px;
   border-bottom: 1px solid var(--rule);
+  position: sticky;
+  top: 0;
+  background: var(--paper);
+  z-index: 30;
 }
 .masthead-row {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 14px 24px;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
 }
+.masthead-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .theme-toggle { width: 36px; min-width: 36px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 
 .wordmark {
@@ -417,6 +422,10 @@ main {
   cursor: pointer;
 }
 .keep-toggle input { width: 16px; height: 16px; accent-color: var(--accent); }
+
+.time-format { display: flex; align-items: center; gap: 10px; font-size: 0.85rem; color: var(--muted); flex-wrap: wrap; }
+.time-format label { display: inline-flex; align-items: center; gap: 4px; color: var(--ink); cursor: pointer; }
+.time-format input { accent-color: var(--accent); }
 
 .size-row {
   display: grid;
@@ -734,13 +743,12 @@ footer {
   font-size: 0.8rem;
 }
 
-.menu-toggle { display: none; gap: 8px; align-items: center; }
-.menu-toggle svg { flex: 0 0 auto; }
+.menu-toggle { display: none; width: 36px; min-width: 36px; padding: 0; align-items: center; justify-content: center; }
 .drawer-head { display: none; }
 .drawer-backdrop { position: fixed; inset: 0; background: rgba(25, 24, 17, 0.45); z-index: 40; }
 
 @media (max-width: 900px) {
-  .menu-toggle { display: inline-flex; margin-bottom: 14px; }
+  .menu-toggle { display: inline-flex; }
   .drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; font-weight: 600; }
   .controls {
     position: fixed;
@@ -765,7 +773,7 @@ footer {
 }
 
 @media (max-width: 520px) {
-  .masthead,
+  .masthead-row,
   main,
   footer {
     padding-left: 16px;

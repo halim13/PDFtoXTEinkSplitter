@@ -10,6 +10,7 @@ const $ = <T extends HTMLElement>(selector: string): T =>
 const drop = $<HTMLElement>('#drop');
 const fileInput = $<HTMLInputElement>('#file');
 const fileNote = $<HTMLElement>('#file-note');
+const outNameInput = $<HTMLInputElement>('#out-name');
 const form = $<HTMLFormElement>('#opts');
 const splitHint = $<HTMLElement>('#split-hint');
 const keepPagesInput = $<HTMLInputElement>('#keep-pages');
@@ -149,6 +150,7 @@ function readOptions(): ConvertOptions {
       page: data.get('ov-page') === 'on',
       name: data.get('ov-name') === 'on',
       progress: data.get('ov-progress') === 'on',
+      timeFormat: data.get('time-format') === '12' ? '12' : '24',
     },
   };
 }
@@ -176,6 +178,10 @@ function compressRanges(pages: number[]): string {
 
 function readKeep(): Set<number> {
   return parsePageSet(keepPagesInput.value, pageCount || 99999);
+}
+
+function outputName(): string {
+  return outNameInput.value.trim() || docName;
 }
 
 function syncKeepToggle(): void {
@@ -333,7 +339,7 @@ async function refreshPreview(): Promise<void> {
   try {
     const page = await doc.getPage(previewPage);
     const totalPanels = panelCountFor(doc.numPages, options.split, keep);
-    const panels = await renderPanels(page, pageOptions, { name: docName, page: previewPage, totalPages: doc.numPages, totalPanels, panelBase: panelBaseFor(previewPage, options.split, keep) });
+    const panels = await renderPanels(page, pageOptions, { name: outputName(), page: previewPage, totalPages: doc.numPages, totalPanels, panelBase: panelBaseFor(previewPage, options.split, keep) });
     if (job !== previewJob) return;
     drawPanels(pageOptions, panels);
   } catch (error) {
@@ -381,6 +387,7 @@ async function loadFile(file: File): Promise<void> {
     pdf = opened;
     pageCount = pdf.doc.numPages;
     docName = file.name.replace(/\.pdf$/i, '');
+    outNameInput.value = docName;
     previewPage = 1;
     fileNote.textContent = `${file.name} · ${pageCount} pages · ${formatBytes(file.size)}`;
     fileNote.hidden = false;
@@ -436,7 +443,7 @@ async function convert(): Promise<void> {
     for (let index = 1; index <= total; index++) {
       const page = await doc.getPage(index);
       const pageOptions = optionsForPage(options, index, keep);
-      const panels = await renderPanels(page, pageOptions, { name: docName, page: index, totalPages: total, totalPanels: panelCount, panelBase });
+      const panels = await renderPanels(page, pageOptions, { name: outputName(), page: index, totalPages: total, totalPanels: panelCount, panelBase });
       page.cleanup();
       for (const panel of panels) {
         pages.push(encodePage(panel.levels, panel.width, panel.height, options.bits));
@@ -449,7 +456,7 @@ async function convert(): Promise<void> {
     const file = buildXtc(pages, options.bits);
     const blob = new Blob([file], { type: 'application/octet-stream' });
     downloadUrl = URL.createObjectURL(blob);
-    const filename = `${docName}.${options.bits === 2 ? 'xtch' : 'xtc'}`;
+    const filename = `${outputName()}.${options.bits === 2 ? 'xtch' : 'xtc'}`;
 
     download.href = downloadUrl;
     download.download = filename;

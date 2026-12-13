@@ -6,6 +6,7 @@ export interface OverlayOptions {
   page: boolean;
   name: boolean;
   progress: boolean;
+  timeFormat: '12' | '24';
 }
 
 export type Orientation = 'portrait' | 'landscape' | 'portrait-inverted' | 'landscape-inverted';
@@ -101,8 +102,8 @@ function drawOverlay(ctx: CanvasRenderingContext2D, W: number, H: number, option
   const o = options.overlay;
   if (!o.time && !o.page && !o.name && !o.progress) return;
   const left = [o.progress ? `${panel}/${meta.totalPanels}` : '', o.page ? `${meta.totalPages} pages` : ''].filter(Boolean).join(' · ');
-  const center = o.name ? (meta.name.length > 32 ? meta.name.slice(0, 31) + '…' : meta.name) : '';
-  const right = o.time ? new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+  const center = o.name ? (meta.name.length > 48 ? meta.name.slice(0, 47) + '…' : meta.name) : '';
+  const right = o.time ? new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: o.timeFormat === '12' }) : '';
 
   const pad = 8;
   const padX = 14;
