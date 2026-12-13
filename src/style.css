@@ -203,6 +203,9 @@ main {
   padding-top: 10px;
   border-top: 1px solid var(--rule);
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  min-width: 0;
 }
 
 #opts {
@@ -583,6 +586,8 @@ input[type="range"]:disabled {
 
 .output {
   min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   position: sticky;
   top: 24px;
   display: grid;
@@ -825,9 +830,10 @@ footer {
 }
 
 @media (max-width: 700px) {
-  .lightbox-layout { grid-template-columns: 92px minmax(0, 1fr); }
-  .thumbs { padding: 6px; gap: 6px; }
-  .lightbox-main { padding: 8px; }
+  .lightbox { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border: 0; }
+  .lightbox-layout { grid-template-columns: 92px minmax(0, 1fr); min-height: 0; height: calc(100dvh - 54px); }
+  .thumbs { max-height: none; padding: 6px; gap: 6px; }
+  .lightbox-main { padding: 8px; overflow: auto; }
 }
 
 @media (max-width: 520px) {
