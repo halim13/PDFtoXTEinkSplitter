@@ -41,14 +41,16 @@ const panelsEl = $<HTMLElement>('#panels');
 const cap = $<HTMLElement>('#cap');
 const prevPageBtn = $<HTMLButtonElement>('#prev-page');
 const nextPageBtn = $<HTMLButtonElement>('#next-page');
-const pageIndicator = $<HTMLElement>('#page-indicator');
+const pageJump = $<HTMLInputElement>('#page-jump');
+const pageTotal = $<HTMLElement>('#page-total');
 const lightbox = $<HTMLDialogElement>('#lightbox');
 const lightboxBody = $<HTMLElement>('#lightbox-body');
 const lightboxInfo = $<HTMLElement>('#lightbox-info');
 const lbPrev = $<HTMLButtonElement>('#lb-prev');
 const lbNext = $<HTMLButtonElement>('#lb-next');
-const lbPage = $<HTMLElement>('#lb-page');
 const lbClose = $<HTMLButtonElement>('#lb-close');
+const pageJumpModal = $<HTMLInputElement>('#page-jump-modal');
+const pageTotalModal = $<HTMLElement>('#page-total-modal');
 const infoDialog = $<HTMLDialogElement>('#info-dialog');
 const infoOpen = $<HTMLButtonElement>('#info-open');
 const infoClose = $<HTMLButtonElement>('#info-close');
@@ -161,7 +163,10 @@ function readOptions(): ConvertOptions {
 function updatePageNav(): void {
   const total = pageCount || 1;
   previewPage = Math.min(Math.max(1, previewPage), total);
-  pageIndicator.textContent = `${pageCount ? previewPage : '-'} / ${pageCount || '-'}`;
+  pageJump.value = String(pageCount ? previewPage : 1);
+  pageJump.max = String(total);
+  pageJump.disabled = !pdf || busy;
+  pageTotal.textContent = String(pageCount || '-');
   prevPageBtn.disabled = !pdf || busy || previewPage <= 1;
   nextPageBtn.disabled = !pdf || busy || previewPage >= pageCount;
   if (lightbox.open) syncLightboxNav();
@@ -333,6 +338,7 @@ function buildThumbs(): void {
     }
   }, { root: thumbs, rootMargin: '200px' });
   thumbObserver = obs;
+  const keep = readKeep();
   for (let i = 1; i <= pageCount; i++) {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -341,13 +347,25 @@ function buildThumbs(): void {
     btn.setAttribute('aria-current', i === previewPage ? 'true' : 'false');
     const ph = document.createElement('div');
     ph.className = 'thumb-empty';
+    const mark = document.createElement('b');
+    mark.className = 'thumb-mark';
+    mark.textContent = 'FULL';
+    mark.hidden = !keep.has(i);
     const label = document.createElement('span');
     label.textContent = String(i);
-    btn.append(ph, label);
+    btn.append(ph, mark, label);
     btn.addEventListener('click', () => { if (busy) return; previewPage = i; void refreshPreview(); });
     thumbs.append(btn);
     obs.observe(btn);
   }
+}
+
+function syncThumbMarks(): void {
+  const keep = readKeep();
+  thumbs.querySelectorAll<HTMLElement>('.thumb').forEach((el) => {
+    const mark = el.querySelector<HTMLElement>('.thumb-mark');
+    if (mark) mark.hidden = !keep.has(Number(el.dataset.page));
+  });
 }
 
 function syncThumbs(): void {
@@ -358,11 +376,15 @@ function syncThumbs(): void {
 }
 
 function syncLightboxNav(): void {
-  lbPage.textContent = `${pageCount ? previewPage : '-'} / ${pageCount || '-'}`;
+  pageJumpModal.value = String(pageCount ? previewPage : 1);
+  pageJumpModal.max = String(pageCount || 1);
+  pageJumpModal.disabled = !pdf || busy;
+  pageTotalModal.textContent = String(pageCount || '-');
   lbPrev.disabled = !pdf || busy || previewPage <= 1;
   lbNext.disabled = !pdf || busy || previewPage >= pageCount;
   lightboxInfo.textContent = pageCount ? `Page ${previewPage} of ${pageCount}` : '';
   syncThumbs();
+  syncThumbMarks();
 }
 
 function openLightbox(options: ConvertOptions, panels: Panel[]): void {
@@ -455,6 +477,8 @@ async function loadFile(file: File): Promise<void> {
     pageCount = pdf.doc.numPages;
     docName = file.name.replace(/\.pdf$/i, '');
     outNameInput.value = docName;
+    keepPagesInput.value = '';
+    keepPagesInputModal.value = '';
     previewPage = 1;
     thumbs.replaceChildren();
     fileNote.textContent = `${file.name} · ${pageCount} pages · ${formatBytes(file.size)}`;
@@ -573,6 +597,7 @@ function toggleKeepCurrent(kept: boolean): void {
   keepPagesInput.value = val;
   keepPagesInputModal.value = val;
   updateLabels();
+  syncThumbMarks();
   void refreshPreview();
 }
 keepPageToggle.addEventListener('change', () => toggleKeepCurrent(keepPageToggle.checked));
@@ -581,6 +606,7 @@ const onKeepInput = (source: HTMLInputElement) => {
   syncKeepInputs(source);
   if (busy) return;
   updateLabels();
+  syncThumbMarks();
   if (pdf) schedulePreview();
   else clearResult();
 };
@@ -603,6 +629,17 @@ drop.addEventListener('dragover', (event) => event.preventDefault());
 drop.addEventListener('drop', onDrop);
 window.addEventListener('dragover', (event) => event.preventDefault());
 window.addEventListener('drop', (event) => event.preventDefault());
+
+function jumpToPage(value: number): void {
+  if (!pdf || busy) return;
+  const p = Math.min(pageCount, Math.max(1, Math.floor(value)));
+  if (!Number.isFinite(p)) return;
+  if (p === previewPage) { pageJump.value = String(p); pageJumpModal.value = String(p); return; }
+  previewPage = p;
+  void refreshPreview();
+}
+pageJump.addEventListener('change', () => jumpToPage(Number(pageJump.value)));
+pageJumpModal.addEventListener('change', () => jumpToPage(Number(pageJumpModal.value)));
 
 prevPageBtn.addEventListener('click', () => {
   if (!pdf || busy || previewPage <= 1) return;

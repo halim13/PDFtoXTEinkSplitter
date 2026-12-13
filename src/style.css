@@ -605,6 +605,8 @@ input[type="range"]:disabled {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
+.page-jump { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.page-jump input { width: 58px; min-height: 32px; padding: 2px 6px; border: 1px solid var(--control); background: var(--surface); color: var(--ink); font: inherit; font-size: 0.85rem; }
 
 .btn-sm {
   min-width: 32px;
@@ -656,6 +658,7 @@ input[type="range"]:disabled {
   background: var(--surface);
 }
 .thumb {
+  position: relative;
   display: grid;
   gap: 4px;
   padding: 4px;
@@ -668,6 +671,9 @@ input[type="range"]:disabled {
 .thumb[aria-current="true"] { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 1px; }
 .thumb canvas, .thumb .thumb-empty { width: 100%; height: auto; display: block; background: #fff; aspect-ratio: 3/5; }
 .thumb span { font-size: 0.72rem; color: var(--muted); }
+.thumb-mark { position: absolute; top: 4px; right: 4px; background: #c0392b; color: #fff; font-size: 0.58rem; line-height: 1; padding: 2px 4px; border-radius: 2px; font-weight: 700; letter-spacing: 0.02em; }
+:root[data-theme="dark"] .lightbox { background: #242321; }
+:root[data-theme="dark"] .thumbs { background: #2b2927; }
 .lightbox-main { min-width: 0; padding: 10px 14px; display: grid; gap: 10px; align-content: start; }
 .lightbox-body {
   padding: 0;
@@ -732,7 +738,7 @@ input[type="range"]:disabled {
   width: 100%;
   height: auto;
   border: 1px solid var(--control);
-  background: var(--screen);
+  background: #f7f4ea;
 }
 
 .panel figcaption {

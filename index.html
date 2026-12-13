@@ -157,7 +157,7 @@
           <h2 id="preview-title">Preview</h2>
           <div class="page-nav">
             <button type="button" id="prev-page" class="btn-sm" aria-label="Previous page">‹</button>
-            <span id="page-indicator">- / -</span>
+            <label class="page-jump"><input type="number" id="page-jump" min="1" value="1" /> / <span id="page-total">-</span></label>
             <button type="button" id="next-page" class="btn-sm" aria-label="Next page">›</button>
           </div>
         </div>
@@ -225,7 +225,7 @@
       <span id="lightbox-info" class="lightbox-info"></span>
       <div class="page-nav">
         <button type="button" id="lb-prev" class="btn-sm" aria-label="Previous page">‹</button>
-        <span id="lb-page">- / -</span>
+        <label class="page-jump"><input type="number" id="page-jump-modal" min="1" value="1" /> / <span id="page-total-modal">-</span></label>
         <button type="button" id="lb-next" class="btn-sm" aria-label="Next page">›</button>
         <button type="button" id="lb-close" class="btn-sm">Close</button>
       </div>
