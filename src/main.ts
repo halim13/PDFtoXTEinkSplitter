@@ -18,6 +18,12 @@ const keepPagesInputModal = $<HTMLInputElement>('#keep-pages-modal');
 const keepPageToggle = $<HTMLInputElement>('#keep-page-toggle');
 const keepPageToggleModal = $<HTMLInputElement>('#keep-page-toggle-modal');
 const thumbs = $<HTMLElement>('#thumbs');
+const pageSplitSelect = $<HTMLSelectElement>('#page-split');
+const panelToggles = $<HTMLElement>('#panel-toggles');
+const pageHiddenToggle = $<HTMLInputElement>('#page-hidden-toggle');
+const pageSplitSelectMain = $<HTMLSelectElement>('#page-split-main');
+const panelTogglesMain = $<HTMLElement>('#panel-toggles-main');
+const pageHiddenToggleMain = $<HTMLInputElement>('#page-hidden-toggle-main');
 const overlap = $<HTMLInputElement>('#overlap');
 const overlapOut = $<HTMLOutputElement>('#overlap-out');
 const overlapHint = $<HTMLElement>('#overlap-hint');
@@ -95,6 +101,9 @@ let previewJob = 0;
 let loadJob = 0;
 let downloadUrl: string | null = null;
 let previewPage = 1;
+const pageSplit = new Map<number, number>();
+const pageSkip = new Map<number, Set<number>>();
+const pageHidden = new Set<number>();
 
 function readDevice(): { deviceW: number; deviceH: number } {
   if (deviceSel.value === 'custom') {
@@ -119,19 +128,35 @@ function parsePageSet(text: string, max: number): Set<number> {
   return out;
 }
 
+function splitForPage(page: number, defaultSplit: number, keep: Set<number>): number {
+  if (keep.has(page)) return 1;
+  return pageSplit.get(page) ?? defaultSplit;
+}
+
+function keptPanelsForPage(page: number, defaultSplit: number, keep: Set<number>): number[] {
+  if (pageHidden.has(page)) return [];
+  const s = splitForPage(page, defaultSplit, keep);
+  const skip = pageSkip.get(page);
+  const out: number[] = [];
+  for (let i = 1; i <= s; i++) if (!skip?.has(i)) out.push(i);
+  return out.length ? out : [1];
+}
+
 function optionsForPage(options: ConvertOptions, page: number, keep: Set<number>): ConvertOptions {
-  return keep.has(page) ? { ...options, split: 1, orientation: 'portrait' } : options;
+  if (keep.has(page)) return { ...options, split: 1, orientation: 'portrait' };
+  const s = pageSplit.get(page);
+  return s ? { ...options, split: s } : options;
 }
 
 function panelCountFor(total: number, split: number, keep: Set<number>): number {
   let n = 0;
-  for (let i = 1; i <= total; i++) n += keep.has(i) ? 1 : split;
+  for (let i = 1; i <= total; i++) n += keptPanelsForPage(i, split, keep).length;
   return n;
 }
 
 function panelBaseFor(page: number, split: number, keep: Set<number>): number {
   let n = 1;
-  for (let i = 1; i < page; i++) n += keep.has(i) ? 1 : split;
+  for (let i = 1; i < page; i++) n += keptPanelsForPage(i, split, keep).length;
   return n;
 }
 
@@ -152,7 +177,6 @@ function readOptions(): ConvertOptions {
     deviceH: dev.deviceH,
     overlay: {
       time: data.get('ov-time') === 'on',
-      page: data.get('ov-page') === 'on',
       name: data.get('ov-name') === 'on',
       progress: data.get('ov-progress') === 'on',
       timeFormat: data.get('time-format') === '12' ? '12' : '24',
@@ -171,6 +195,7 @@ function updatePageNav(): void {
   nextPageBtn.disabled = !pdf || busy || previewPage >= pageCount;
   if (lightbox.open) syncLightboxNav();
   syncKeepToggle();
+  syncPageOverrides();
 }
 
 function compressRanges(pages: number[]): string {
@@ -286,18 +311,26 @@ function debounce(fn: () => void, ms: number): () => void {
   };
 }
 
-function renderFigures(options: ConvertOptions, panels: Panel[], clickable: boolean): HTMLElement[] {
+function renderFigures(options: ConvertOptions, panels: Panel[], clickable: boolean, kept?: Set<number>): HTMLElement[] {
   return panels.map((panel, index) => {
+    const n = index + 1;
+    const isKept = !kept || kept.has(n);
     const figure = document.createElement('figure');
-    figure.className = 'panel';
+    figure.className = 'panel' + (isKept ? '' : ' is-skipped');
     let p = panel;
     if (options.orientation.endsWith('inverted')) p = rotate180(p.levels, p.width, p.height);
     const preview = baseOrientation(options.orientation) === 'landscape' ? rotateCW(p.levels, p.width, p.height) : p;
     const canvas = levelsToCanvas(preview, options.bits === 2 ? 3 : 1);
     canvas.setAttribute('aria-hidden', 'true');
-    if (clickable) canvas.addEventListener('click', () => openLightbox(options, panels));
+    if (clickable) canvas.addEventListener('click', () => openLightbox(options, panels, kept));
+    if (!isKept) {
+      const badge = document.createElement('span');
+      badge.className = 'skip-badge';
+      badge.textContent = 'SKIP';
+      figure.append(badge);
+    }
     const caption = document.createElement('figcaption');
-    caption.textContent = `Panel ${index + 1}`;
+    caption.textContent = isKept ? `Panel ${n}` : `Panel ${n} (skipped)`;
     figure.append(canvas, caption);
     return figure;
   });
@@ -347,13 +380,16 @@ function buildThumbs(): void {
     btn.setAttribute('aria-current', i === previewPage ? 'true' : 'false');
     const ph = document.createElement('div');
     ph.className = 'thumb-empty';
-    const mark = document.createElement('b');
-    mark.className = 'thumb-mark';
-    mark.textContent = 'FULL';
-    mark.hidden = !keep.has(i);
+    const marks = document.createElement('div');
+    marks.className = 'thumb-marks';
+    const full = document.createElement('b'); full.className = 'thumb-mark full'; full.textContent = 'FULL'; full.hidden = !keep.has(i);
+    const split = document.createElement('b'); split.className = 'thumb-mark split'; split.textContent = 'SPLIT'; split.hidden = !pageSplit.has(i);
+    const skip = document.createElement('b'); skip.className = 'thumb-mark skip'; skip.textContent = 'SKIP'; skip.hidden = !(pageSkip.get(i)?.size);
+    const hide = document.createElement('b'); hide.className = 'thumb-mark hide'; hide.textContent = 'HIDE'; hide.hidden = !pageHidden.has(i);
+    marks.append(full, split, skip, hide);
     const label = document.createElement('span');
     label.textContent = String(i);
-    btn.append(ph, mark, label);
+    btn.append(ph, marks, label);
     btn.addEventListener('click', () => { if (busy) return; previewPage = i; void refreshPreview(); });
     thumbs.append(btn);
     obs.observe(btn);
@@ -363,8 +399,15 @@ function buildThumbs(): void {
 function syncThumbMarks(): void {
   const keep = readKeep();
   thumbs.querySelectorAll<HTMLElement>('.thumb').forEach((el) => {
-    const mark = el.querySelector<HTMLElement>('.thumb-mark');
-    if (mark) mark.hidden = !keep.has(Number(el.dataset.page));
+    const n = Number(el.dataset.page);
+    const full = el.querySelector<HTMLElement>('.thumb-mark.full');
+    const sp = el.querySelector<HTMLElement>('.thumb-mark.split');
+    const sk = el.querySelector<HTMLElement>('.thumb-mark.skip');
+    const hide = el.querySelector<HTMLElement>('.thumb-mark.hide');
+    if (full) full.hidden = !keep.has(n) || pageHidden.has(n);
+    if (sp) sp.hidden = !pageSplit.has(n) || pageHidden.has(n);
+    if (sk) sk.hidden = !(pageSkip.get(n)?.size) || pageHidden.has(n);
+    if (hide) hide.hidden = !pageHidden.has(n);
   });
 }
 
@@ -385,30 +428,32 @@ function syncLightboxNav(): void {
   lightboxInfo.textContent = pageCount ? `Page ${previewPage} of ${pageCount}` : '';
   syncThumbs();
   syncThumbMarks();
+  syncPageOverrides();
 }
 
-function openLightbox(options: ConvertOptions, panels: Panel[]): void {
+function openLightbox(options: ConvertOptions, panels: Panel[], kept?: Set<number>): void {
   lightboxBody.dataset.orient = baseOrientation(options.orientation);
-  lightboxBody.replaceChildren(...renderFigures(options, panels, false));
+  lightboxBody.replaceChildren(...renderFigures(options, panels, false, kept));
   if (thumbs.childElementCount !== pageCount) buildThumbs();
   syncLightboxNav();
   if (!lightbox.open) lightbox.showModal();
 }
 
-function drawPanels(options: ConvertOptions, panels: Panel[]): void {
-  panelsEl.replaceChildren(...renderFigures(options, panels, true));
+function drawPanels(options: ConvertOptions, panels: Panel[], kept?: Set<number>): void {
+  panelsEl.replaceChildren(...renderFigures(options, panels, true, kept));
   empty.hidden = true;
   panelsEl.hidden = false;
   panelsEl.scrollLeft = 0;
 
   const target = getTarget(options);
+  const keptCount = kept ? [...kept].filter(n => n>=1 && n<=panels.length).length : panels.length;
   cap.textContent =
-    `Page ${previewPage} of ${pageCount}. ${panels.length} panel(s) per page, ` +
-    `${target.width} x ${target.height} piksel.`;
+    `Page ${previewPage} of ${pageCount}. ${panels.length} panel(s) per page${kept && keptCount !== panels.length ? `, ${keptCount} kept` : ''}, ` +
+    `${target.width} x ${target.height} px.`;
 
   if (lightbox.open) {
     lightboxBody.dataset.orient = baseOrientation(options.orientation);
-    lightboxBody.replaceChildren(...renderFigures(options, panels, false));
+    lightboxBody.replaceChildren(...renderFigures(options, panels, false, kept));
     lightboxBody.scrollLeft = 0;
     syncLightboxNav();
   }
@@ -430,7 +475,7 @@ async function refreshPreview(): Promise<void> {
     const totalPanels = panelCountFor(doc.numPages, options.split, keep);
     const panels = await renderPanels(page, pageOptions, { name: outputName(), page: previewPage, totalPages: doc.numPages, totalPanels, panelBase: panelBaseFor(previewPage, options.split, keep) });
     if (job !== previewJob) return;
-    drawPanels(pageOptions, panels);
+    drawPanels(pageOptions, panels, new Set(keptPanelsForPage(previewPage, options.split, keep)));
   } catch (error) {
     if (job !== previewJob) return;
     showScreenMessage('Preview failed.');
@@ -479,6 +524,9 @@ async function loadFile(file: File): Promise<void> {
     outNameInput.value = docName;
     keepPagesInput.value = '';
     keepPagesInputModal.value = '';
+    pageSplit.clear();
+    pageSkip.clear();
+    pageHidden.clear();
     previewPage = 1;
     thumbs.replaceChildren();
     fileNote.textContent = `${file.name} · ${pageCount} pages · ${formatBytes(file.size)}`;
@@ -534,14 +582,21 @@ async function convert(): Promise<void> {
   try {
     let panelBase = 1;
     for (let index = 1; index <= total; index++) {
+      if (pageHidden.has(index)) {
+        setProgress((index / total) * 100, `Page ${index} of ${total}, ${panelBase - 1} panels`);
+        await nextTick();
+        continue;
+      }
       const page = await doc.getPage(index);
       const pageOptions = optionsForPage(options, index, keep);
       const panels = await renderPanels(page, pageOptions, { name: outputName(), page: index, totalPages: total, totalPanels: panelCount, panelBase });
       page.cleanup();
-      for (const panel of panels) {
-        pages.push(encodePage(panel.levels, panel.width, panel.height, options.bits));
+      const keepSet = new Set(keptPanelsForPage(index, options.split, keep));
+      for (let i = 0; i < panels.length; i++) {
+        if (!keepSet.has(i + 1)) continue;
+        pages.push(encodePage(panels[i].levels, panels[i].width, panels[i].height, options.bits));
       }
-      panelBase += panels.length;
+      panelBase += [...keepSet].filter(n => n >= 1 && n <= panels.length).length;
       setProgress((index / total) * 100, `Page ${index} of ${total}, ${panelBase - 1} panels`);
       await nextTick();
     }
@@ -571,6 +626,70 @@ async function convert(): Promise<void> {
     updatePageNav();
   }
 }
+
+function renderPanelToggles(container: HTMLElement): void {
+  container.replaceChildren();
+  if (!pdf) return;
+  const keep = readKeep();
+  const hidden = pageHidden.has(previewPage);
+  const options = readOptions();
+  const split = splitForPage(previewPage, options.split, keep);
+  if (split <= 1) return;
+  const keptSet = hidden ? new Set<number>() : new Set(keptPanelsForPage(previewPage, options.split, keep));
+  for (let i = 1; i <= split; i++) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'panel-toggle';
+    btn.dataset.panel = String(i);
+    btn.setAttribute('aria-pressed', keptSet.has(i) ? 'true' : 'false');
+    btn.textContent = keptSet.has(i) ? `Panel ${i}` : `Panel ${i} (skip)`;
+    btn.addEventListener('click', () => {
+      if (busy) return;
+      const set = pageSkip.get(previewPage) ?? new Set<number>();
+      if (set.has(i)) set.delete(i); else set.add(i);
+      const all = Array.from({length: split}, (_, k) => k + 1);
+      if (all.every(n => set.has(n))) set.delete(i);
+      if (set.size) pageSkip.set(previewPage, set); else pageSkip.delete(previewPage);
+      syncPageOverrides();
+      updateLabels();
+      syncThumbMarks();
+      void refreshPreview();
+    });
+    container.append(btn);
+  }
+}
+
+function syncPageOverrides(): void {
+  const keep = readKeep();
+  const isKept = keep.has(previewPage);
+  const hidden = pageHidden.has(previewPage);
+  const splitVal = pageSplit.get(previewPage);
+  for (const t of [pageHiddenToggle, pageHiddenToggleMain]) { t.checked = hidden; t.disabled = !pdf || busy; }
+  for (const s of [pageSplitSelect, pageSplitSelectMain]) { s.value = splitVal ? String(splitVal) : ''; s.disabled = !pdf || busy || isKept || hidden; }
+  renderPanelToggles(panelToggles);
+  renderPanelToggles(panelTogglesMain);
+}
+
+const onHiddenToggle = (checked: boolean) => {
+  if (!pdf || busy) return;
+  if (checked) pageHidden.add(previewPage); else pageHidden.delete(previewPage);
+  syncPageOverrides(); updateLabels(); syncThumbMarks(); void refreshPreview();
+};
+pageHiddenToggle.addEventListener('change', () => onHiddenToggle(pageHiddenToggle.checked));
+pageHiddenToggleMain.addEventListener('change', () => onHiddenToggle(pageHiddenToggleMain.checked));
+
+const onSplitSelect = (value: string) => {
+  if (!pdf || busy) return;
+  const v = Number(value);
+  if (v >= 1 && v <= 4) pageSplit.set(previewPage, v); else pageSplit.delete(previewPage);
+  const keep = readKeep();
+  const split = splitForPage(previewPage, readOptions().split, keep);
+  const skip = pageSkip.get(previewPage);
+  if (skip) { for (const n of [...skip]) if (n > split) skip.delete(n); if (!skip.size) pageSkip.delete(previewPage); }
+  syncPageOverrides(); updateLabels(); syncThumbMarks(); void refreshPreview();
+};
+pageSplitSelect.addEventListener('change', () => onSplitSelect(pageSplitSelect.value));
+pageSplitSelectMain.addEventListener('change', () => onSplitSelect(pageSplitSelectMain.value));
 
 const onFormChange = () => {
   if (busy) return;

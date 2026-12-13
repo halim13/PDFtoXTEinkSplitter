@@ -129,18 +129,16 @@
 
           <fieldset class="field">
             <legend>Panel overlay</legend>
-            <div class="checks">
+            <div class="checks checks-3">
               <label><input type="checkbox" name="ov-time" checked /><span>Time</span></label>
-              <label><input type="checkbox" name="ov-page" /><span>Page count</span></label>
               <label><input type="checkbox" name="ov-name" checked /><span>File name</span></label>
-              <label><input type="checkbox" name="ov-progress" checked /><span>Progress (current/total)</span></label>
+              <label><input type="checkbox" name="ov-progress" checked /><span>Progress</span></label>
             </div>
             <div class="time-format">
               <span>Time format</span>
               <label><input type="radio" name="time-format" value="24" checked /> 24-hour</label>
               <label><input type="radio" name="time-format" value="12" /> 12-hour</label>
             </div>
-            <p class="hint">Small text at the bottom of each panel. Uncheck all for none.</p>
           </fieldset>
         </form>
       </section>
@@ -157,7 +155,8 @@
           <h2 id="preview-title">Preview</h2>
           <div class="page-nav">
             <button type="button" id="prev-page" class="btn-sm" aria-label="Previous page">‹</button>
-            <label class="page-jump"><input type="number" id="page-jump" min="1" value="1" /> / <span id="page-total">-</span></label>
+            <label class="page-jump"><input type="number" id="page-jump" min="1" value="1" /> / <span
+                id="page-total">-</span></label>
             <button type="button" id="next-page" class="btn-sm" aria-label="Next page">›</button>
           </div>
         </div>
@@ -166,6 +165,20 @@
               full</span></label>
           <label class="keep-pages-field">Pages <input type="text" id="keep-pages" name="keep-pages"
               placeholder="e.g. 1, 4-6" /></label>
+        </div>
+        <div class="page-overrides">
+          <label class="keep-toggle"><input type="checkbox" id="page-hidden-toggle-main" /><span>Skip this
+              page</span></label>
+          <label class="keep-pages-field">Split this page
+            <select id="page-split-main">
+              <option value="">Default</option>
+              <option value="1">1</option>
+              <option value="2">2</option>
+              <option value="3">3</option>
+              <option value="4">4</option>
+            </select>
+          </label>
+          <div id="panel-toggles-main" class="panel-toggles"></div>
         </div>
         <div class="screen" id="screen">
           <p class="screen-empty" id="empty">No panels yet. Pick a PDF first.</p>
@@ -225,7 +238,8 @@
       <span id="lightbox-info" class="lightbox-info"></span>
       <div class="page-nav">
         <button type="button" id="lb-prev" class="btn-sm" aria-label="Previous page">‹</button>
-        <label class="page-jump"><input type="number" id="page-jump-modal" min="1" value="1" /> / <span id="page-total-modal">-</span></label>
+        <label class="page-jump"><input type="number" id="page-jump-modal" min="1" value="1" /> / <span
+            id="page-total-modal">-</span></label>
         <button type="button" id="lb-next" class="btn-sm" aria-label="Next page">›</button>
         <button type="button" id="lb-close" class="btn-sm">Close</button>
       </div>
@@ -238,6 +252,20 @@
               full</span></label>
           <label class="keep-pages-field">Pages <input type="text" id="keep-pages-modal"
               placeholder="e.g. 1, 4-6" /></label>
+        </div>
+        <div class="page-overrides">
+          <label class="keep-toggle"><input type="checkbox" id="page-hidden-toggle" /><span>Skip this
+              page</span></label>
+          <label class="keep-pages-field">Split this page
+            <select id="page-split">
+              <option value="">Default</option>
+              <option value="1">1</option>
+              <option value="2">2</option>
+              <option value="3">3</option>
+              <option value="4">4</option>
+            </select>
+          </label>
+          <div id="panel-toggles" class="panel-toggles"></div>
         </div>
         <div class="lightbox-body" id="lightbox-body"></div>
       </div>

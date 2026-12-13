@@ -3,7 +3,6 @@ import { dither, type DitherMode } from './dither.ts';
 
 export interface OverlayOptions {
   time: boolean;
-  page: boolean;
   name: boolean;
   progress: boolean;
   timeFormat: '12' | '24';
@@ -98,59 +97,38 @@ export function bandWindows(pageHeight: number, bands: number, overlapPct: numbe
   }));
 }
 
-function wrapLine(ctx: CanvasRenderingContext2D, text: string, max: number): string[] {
-  const words = text.split(/\s+/).filter(Boolean);
-  const lines: string[] = [];
-  let line = '';
-  for (const w of words) {
-    const test = line ? line + ' ' + w : w;
-    if (ctx.measureText(test).width <= max) { line = test; continue; }
-    if (line) lines.push(line);
-    if (ctx.measureText(w).width <= max) { line = w; continue; }
-    let rest = w;
-    while (rest) {
-      let cut = rest.length;
-      while (cut > 1 && ctx.measureText(rest.slice(0, cut)).width > max) cut--;
-      lines.push(rest.slice(0, cut));
-      rest = rest.slice(cut);
-    }
-    line = '';
-  }
-  if (line) lines.push(line);
-  return lines.length ? lines : [''];
+function fitLine(ctx: CanvasRenderingContext2D, text: string, max: number): string {
+  if (ctx.measureText(text).width <= max) return text;
+  const dots = '...';
+  let cut = text.length;
+  while (cut > 1 && ctx.measureText(text.slice(0, cut) + dots).width > max) cut--;
+  return text.slice(0, cut).trimEnd() + dots;
 }
 
 function drawOverlay(ctx: CanvasRenderingContext2D, W: number, H: number, options: ConvertOptions, meta: PanelMeta, panel: number): void {
   const o = options.overlay;
-  if (!o.time && !o.page && !o.name && !o.progress) return;
-  const left = [o.progress ? `${panel}/${meta.totalPanels}` : '', o.page ? `${meta.totalPages} pages` : ''].filter(Boolean).join(' · ');
+  if (!o.time && !o.name && !o.progress) return;
+  const left = o.progress ? `${panel}/${meta.totalPanels}` : '';
   const right = o.time ? new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: o.timeFormat === '12' }) : '';
 
   const pad = 8;
   const padX = 14;
   const fontSize = 14;
-  const lineH = fontSize + 4;
-  ctx.font = `${fontSize}px sans-serif`;
-  ctx.textBaseline = 'bottom';
-
-  const sideMax = Math.max(ctx.measureText(left).width, ctx.measureText(right).width);
-  const centerMax = Math.max(40, W - padX * 2 - (sideMax ? sideMax * 2 + 16 : 0));
-  const centerLines = o.name ? wrapLine(ctx, meta.name, centerMax).slice(0, 2) : [];
-
-  const lines = Math.max(1, centerLines.length);
-  const boxH = lines * lineH + pad * 2 - 4;
+  const boxH = fontSize + pad * 2;
   const y = H - boxH;
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, y, W, boxH);
   ctx.fillStyle = '#000000';
-
-  const bottom = H - pad;
-  if (left) { ctx.textAlign = 'left'; ctx.fillText(left, padX, bottom); }
-  if (right) { ctx.textAlign = 'right'; ctx.fillText(right, W - padX, bottom); }
-  if (centerLines.length) {
+  ctx.font = `${fontSize}px sans-serif`;
+  ctx.textBaseline = 'bottom';
+  const ty = H - pad;
+  if (left) { ctx.textAlign = 'left'; ctx.fillText(left, padX, ty); }
+  if (right) { ctx.textAlign = 'right'; ctx.fillText(right, W - padX, ty); }
+  if (o.name) {
+    const sideMax = Math.max(ctx.measureText(left).width, ctx.measureText(right).width);
+    const centerMax = Math.max(40, W - padX * 2 - (sideMax ? sideMax * 2 + 16 : 0));
     ctx.textAlign = 'center';
-    const start = bottom - (centerLines.length - 1) * lineH;
-    centerLines.forEach((line, i) => ctx.fillText(line, W / 2, start + i * lineH, W - padX * 2));
+    ctx.fillText(fitLine(ctx, meta.name, centerMax), W / 2, ty);
   }
 }
 
