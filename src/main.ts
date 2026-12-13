@@ -437,6 +437,7 @@ function openLightbox(options: ConvertOptions, panels: Panel[], kept?: Set<numbe
   if (thumbs.childElementCount !== pageCount) buildThumbs();
   syncLightboxNav();
   if (!lightbox.open) lightbox.showModal();
+  document.body.classList.add('modal-open');
   if (window.matchMedia('(max-width: 700px)').matches) (document.activeElement as HTMLElement | null)?.blur?.();
 }
 
