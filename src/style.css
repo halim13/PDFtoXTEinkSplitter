@@ -422,6 +422,9 @@ main {
   cursor: pointer;
 }
 .keep-toggle input { width: 16px; height: 16px; accent-color: var(--accent); }
+.keep-row { display: flex; gap: 8px 14px; align-items: center; flex-wrap: wrap; }
+.keep-pages-field { display: inline-flex; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--muted); margin-left: auto; }
+.keep-pages-field input { width: 140px; min-height: 34px; padding: 4px 8px; font-size: 0.85rem; }
 
 .time-format { display: flex; align-items: center; gap: 10px; font-size: 0.85rem; color: var(--muted); flex-wrap: wrap; }
 .time-format label { display: inline-flex; align-items: center; gap: 4px; color: var(--ink); cursor: pointer; }
@@ -637,8 +640,37 @@ input[type="range"]:disabled {
   z-index: 1;
 }
 .lightbox-info { font-size: 0.85rem; color: var(--muted); }
+.lightbox-layout {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  min-height: 50vh;
+}
+.thumbs {
+  border-right: 1px solid var(--rule);
+  overflow-y: auto;
+  max-height: calc(92vh - 60px);
+  padding: 10px;
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  background: var(--surface);
+}
+.thumb {
+  display: grid;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--rule);
+  background: var(--screen);
+  cursor: pointer;
+  text-align: center;
+  font: inherit;
+}
+.thumb[aria-current="true"] { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 1px; }
+.thumb canvas, .thumb .thumb-empty { width: 100%; height: auto; display: block; background: #fff; aspect-ratio: 3/5; }
+.thumb span { font-size: 0.72rem; color: var(--muted); }
+.lightbox-main { min-width: 0; padding: 10px 14px; display: grid; gap: 10px; align-content: start; }
 .lightbox-body {
-  padding: 14px;
+  padding: 0;
   display: flex;
   gap: 12px;
   overflow: auto;
@@ -742,6 +774,7 @@ footer {
   color: var(--muted);
   font-size: 0.8rem;
 }
+.footer-note { margin-top: 6px; }
 
 .menu-toggle { display: none; width: 36px; min-width: 36px; padding: 0; align-items: center; justify-content: center; }
 .drawer-head { display: none; }
@@ -770,6 +803,12 @@ footer {
     gap: 24px;
   }
   .output { position: static; }
+}
+
+@media (max-width: 700px) {
+  .lightbox-layout { grid-template-columns: 92px minmax(0, 1fr); }
+  .thumbs { padding: 6px; gap: 6px; }
+  .lightbox-main { padding: 8px; }
 }
 
 @media (max-width: 520px) {

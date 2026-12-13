@@ -5,8 +5,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>PDF to XTC for Xteink X4</title>
-  <meta name="description"
-    content="Split PDF pages into XTC or XTCH panels for Xteink X4. Runs locally in the browser, no upload." />
+  <meta name="description" content="Split PDF pages into XTC or XTCH panels." />
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
 </head>
 
@@ -93,11 +92,6 @@
             <p class="hint" id="split-hint">One page stays one panel.</p>
           </fieldset>
 
-          <div class="field">
-            <label for="keep-pages">Full portrait pages (no split)</label>
-            <input type="text" id="keep-pages" name="keep-pages" placeholder="e.g. 1, 4-6" />
-            <p class="hint">These pages stay portrait and unsplit. Leave empty for none.</p>
-          </div>
 
           <div class="field">
             <label for="overlap">Overlap per side <output id="overlap-out" for="overlap">10%</output></label>
@@ -167,8 +161,12 @@
             <button type="button" id="next-page" class="btn-sm" aria-label="Next page">›</button>
           </div>
         </div>
-        <label class="keep-toggle"><input type="checkbox" id="keep-page-toggle" /><span>Keep this page full (portrait,
-            no split)</span></label>
+        <div class="keep-row">
+          <label class="keep-toggle"><input type="checkbox" id="keep-page-toggle" /><span>Keep this page
+              full</span></label>
+          <label class="keep-pages-field">Pages <input type="text" id="keep-pages" name="keep-pages"
+              placeholder="e.g. 1, 4-6" /></label>
+        </div>
         <div class="screen" id="screen">
           <p class="screen-empty" id="empty">No panels yet. Pick a PDF first.</p>
           <div class="panels" id="panels" role="region" aria-label="Page preview panels" tabindex="0" hidden></div>
@@ -232,7 +230,18 @@
         <button type="button" id="lb-close" class="btn-sm">Close</button>
       </div>
     </div>
-    <div class="lightbox-body" id="lightbox-body"></div>
+    <div class="lightbox-layout">
+      <aside class="thumbs" id="thumbs" aria-label="Pages"></aside>
+      <div class="lightbox-main">
+        <div class="keep-row">
+          <label class="keep-toggle"><input type="checkbox" id="keep-page-toggle-modal" /><span>Keep this page
+              full</span></label>
+          <label class="keep-pages-field">Pages <input type="text" id="keep-pages-modal"
+              placeholder="e.g. 1, 4-6" /></label>
+        </div>
+        <div class="lightbox-body" id="lightbox-body"></div>
+      </div>
+    </div>
   </dialog>
 
   <footer>
@@ -240,6 +249,8 @@
       <button type="button" id="info-open" class="link-btn">Format & limits</button>
       <span aria-hidden="true">·</span>
       Format based on <a href="https://github.com/varo6/xtcjs" rel="noreferrer">xtcjs</a> (MIT). Local on device.
+    </p>
+    <p class="footer-note">Personal project, only tested on Xteink X4 Pro. If you run into issues, please bear with it.
     </p>
   </footer>
 

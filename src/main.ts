@@ -14,7 +14,10 @@ const outNameInput = $<HTMLInputElement>('#out-name');
 const form = $<HTMLFormElement>('#opts');
 const splitHint = $<HTMLElement>('#split-hint');
 const keepPagesInput = $<HTMLInputElement>('#keep-pages');
+const keepPagesInputModal = $<HTMLInputElement>('#keep-pages-modal');
 const keepPageToggle = $<HTMLInputElement>('#keep-page-toggle');
+const keepPageToggleModal = $<HTMLInputElement>('#keep-page-toggle-modal');
+const thumbs = $<HTMLElement>('#thumbs');
 const overlap = $<HTMLInputElement>('#overlap');
 const overlapOut = $<HTMLOutputElement>('#overlap-out');
 const overlapHint = $<HTMLElement>('#overlap-hint');
@@ -185,8 +188,11 @@ function outputName(): string {
 }
 
 function syncKeepToggle(): void {
-  keepPageToggle.checked = pageCount > 0 && readKeep().has(previewPage);
+  const kept = pageCount > 0 && readKeep().has(previewPage);
+  keepPageToggle.checked = kept;
   keepPageToggle.disabled = !pdf || busy;
+  keepPageToggleModal.checked = kept;
+  keepPageToggleModal.disabled = !pdf || busy;
 }
 
 function updateLabels(): void {
@@ -292,16 +298,77 @@ function renderFigures(options: ConvertOptions, panels: Panel[], clickable: bool
   });
 }
 
+let thumbObserver: IntersectionObserver | null = null;
+
+async function renderThumb(btn: HTMLButtonElement, pageNum: number): Promise<void> {
+  if (!pdf) return;
+  try {
+    const page = await pdf.doc.getPage(pageNum);
+    const viewport = page.getViewport({ scale: 0.2 });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(viewport.width));
+    canvas.height = Math.max(1, Math.round(viewport.height));
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    await page.render({ canvas, viewport }).promise;
+    page.cleanup();
+    btn.querySelector('.thumb-empty')?.replaceWith(canvas);
+  } catch {
+    // ignore
+  }
+}
+
+function buildThumbs(): void {
+  thumbs.replaceChildren();
+  thumbObserver?.disconnect();
+  thumbObserver = null;
+  if (!pdf) return;
+  const obs = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      const btn = e.target as HTMLButtonElement;
+      const n = Number(btn.dataset.page);
+      if (btn.dataset.done !== '1') { btn.dataset.done = '1'; void renderThumb(btn, n); }
+    }
+  }, { root: thumbs, rootMargin: '200px' });
+  thumbObserver = obs;
+  for (let i = 1; i <= pageCount; i++) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'thumb';
+    btn.dataset.page = String(i);
+    btn.setAttribute('aria-current', i === previewPage ? 'true' : 'false');
+    const ph = document.createElement('div');
+    ph.className = 'thumb-empty';
+    const label = document.createElement('span');
+    label.textContent = String(i);
+    btn.append(ph, label);
+    btn.addEventListener('click', () => { if (busy) return; previewPage = i; void refreshPreview(); });
+    thumbs.append(btn);
+    obs.observe(btn);
+  }
+}
+
+function syncThumbs(): void {
+  thumbs.querySelectorAll<HTMLElement>('.thumb').forEach((el) => {
+    el.setAttribute('aria-current', el.dataset.page === String(previewPage) ? 'true' : 'false');
+  });
+  thumbs.querySelector<HTMLElement>(`.thumb[data-page="${previewPage}"]`)?.scrollIntoView({ block: 'nearest' });
+}
+
 function syncLightboxNav(): void {
   lbPage.textContent = `${pageCount ? previewPage : '-'} / ${pageCount || '-'}`;
   lbPrev.disabled = !pdf || busy || previewPage <= 1;
   lbNext.disabled = !pdf || busy || previewPage >= pageCount;
   lightboxInfo.textContent = pageCount ? `Page ${previewPage} of ${pageCount}` : '';
+  syncThumbs();
 }
 
 function openLightbox(options: ConvertOptions, panels: Panel[]): void {
   lightboxBody.dataset.orient = baseOrientation(options.orientation);
   lightboxBody.replaceChildren(...renderFigures(options, panels, false));
+  if (thumbs.childElementCount !== pageCount) buildThumbs();
   syncLightboxNav();
   if (!lightbox.open) lightbox.showModal();
 }
@@ -389,6 +456,7 @@ async function loadFile(file: File): Promise<void> {
     docName = file.name.replace(/\.pdf$/i, '');
     outNameInput.value = docName;
     previewPage = 1;
+    thumbs.replaceChildren();
     fileNote.textContent = `${file.name} · ${pageCount} pages · ${formatBytes(file.size)}`;
     fileNote.hidden = false;
     statusEl.textContent = 'PDF ready.';
@@ -399,6 +467,7 @@ async function loadFile(file: File): Promise<void> {
     pdf = null;
     pageCount = 0;
     previewPage = 1;
+    thumbs.replaceChildren();
     fileNote.hidden = true;
     statusEl.textContent = '';
     updateLabels();
@@ -491,14 +560,32 @@ const onFormChange = () => {
 form.addEventListener('input', onFormChange);
 form.addEventListener('change', onFormChange);
 
-keepPageToggle.addEventListener('change', () => {
+function syncKeepInputs(source: HTMLInputElement): void {
+  const other = source === keepPagesInput ? keepPagesInputModal : keepPagesInput;
+  if (other.value !== source.value) other.value = source.value;
+}
+
+function toggleKeepCurrent(kept: boolean): void {
   if (!pdf || busy) return;
   const keep = readKeep();
-  if (keepPageToggle.checked) keep.add(previewPage); else keep.delete(previewPage);
-  keepPagesInput.value = compressRanges([...keep].sort((a, b) => a - b));
+  if (kept) keep.add(previewPage); else keep.delete(previewPage);
+  const val = compressRanges([...keep].sort((a, b) => a - b));
+  keepPagesInput.value = val;
+  keepPagesInputModal.value = val;
   updateLabels();
   void refreshPreview();
-});
+}
+keepPageToggle.addEventListener('change', () => toggleKeepCurrent(keepPageToggle.checked));
+keepPageToggleModal.addEventListener('change', () => toggleKeepCurrent(keepPageToggleModal.checked));
+const onKeepInput = (source: HTMLInputElement) => {
+  syncKeepInputs(source);
+  if (busy) return;
+  updateLabels();
+  if (pdf) schedulePreview();
+  else clearResult();
+};
+keepPagesInput.addEventListener('input', () => onKeepInput(keepPagesInput));
+keepPagesInputModal.addEventListener('input', () => onKeepInput(keepPagesInputModal));
 
 fileInput.addEventListener('change', () => {
   const file = fileInput.files?.[0];
