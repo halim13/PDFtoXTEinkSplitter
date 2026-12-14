@@ -431,13 +431,16 @@ function syncLightboxNav(): void {
   syncPageOverrides();
 }
 
+function syncModalLock(): void {
+  document.body.classList.toggle('modal-open', [...document.querySelectorAll('dialog')].some((d) => (d as HTMLDialogElement).open));
+}
 function openLightbox(options: ConvertOptions, panels: Panel[], kept?: Set<number>): void {
   lightboxBody.dataset.orient = baseOrientation(options.orientation);
   lightboxBody.replaceChildren(...renderFigures(options, panels, false, kept));
   if (thumbs.childElementCount !== pageCount) buildThumbs();
   syncLightboxNav();
   if (!lightbox.open) lightbox.showModal();
-  document.body.classList.add('modal-open');
+  syncModalLock();
   if (window.matchMedia('(max-width: 700px)').matches) (document.activeElement as HTMLElement | null)?.blur?.();
 }
 
