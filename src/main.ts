@@ -435,6 +435,7 @@ function syncModalLock(): void {
   document.body.classList.toggle('modal-open', [...document.querySelectorAll('dialog')].some((d) => (d as HTMLDialogElement).open));
 }
 function openLightbox(options: ConvertOptions, panels: Panel[], kept?: Set<number>): void {
+  resetLbZoom();
   lightboxBody.dataset.orient = baseOrientation(options.orientation);
   lightboxBody.replaceChildren(...renderFigures(options, panels, false, kept));
   if (thumbs.childElementCount !== pageCount) buildThumbs();
@@ -445,6 +446,7 @@ function openLightbox(options: ConvertOptions, panels: Panel[], kept?: Set<numbe
 }
 
 function drawPanels(options: ConvertOptions, panels: Panel[], kept?: Set<number>): void {
+  resetLbZoom();
   panelsEl.replaceChildren(...renderFigures(options, panels, true, kept));
   empty.hidden = true;
   panelsEl.hidden = false;
@@ -777,11 +779,36 @@ nextPageBtn.addEventListener('click', () => {
 });
 lbPrev.addEventListener('click', () => { if (!pdf || busy || previewPage <= 1) return; previewPage--; void refreshPreview(); });
 lbNext.addEventListener('click', () => { if (!pdf || busy || previewPage >= pageCount) return; previewPage++; void refreshPreview(); });
+const lbZoom = { scale: 1, x: 0, y: 0, d: 0 };
+function applyLbZoom(): void {
+  lightboxBody.style.transform = lbZoom.scale === 1 ? '' : `scale(${lbZoom.scale})`;
+  lightboxBody.style.transformOrigin = 'center center';
+  (lightboxBody.style as any).touchAction = 'pan-x pan-y pinch-zoom';
+}
+function resetLbZoom(): void { lbZoom.scale = 1; lbZoom.x = 0; lbZoom.y = 0; lbZoom.d = 0; applyLbZoom(); }
+lightboxBody.addEventListener('touchstart', (e) => {
+  if (e.touches.length === 2) {
+    const [a,b]=[e.touches[0], e.touches[1]];
+    lbZoom.d = Math.hypot(a.clientX-b.clientX, a.clientY-b.clientY);
+  }
+}, {passive:true});
+lightboxBody.addEventListener('touchmove', (e) => {
+  if (e.touches.length !== 2 || !lbZoom.d) return;
+  e.preventDefault();
+  const [a,b]=[e.touches[0], e.touches[1]];
+  const d = Math.hypot(a.clientX-b.clientX, a.clientY-b.clientY);
+  const next = Math.min(4, Math.max(1, lbZoom.scale * (d / lbZoom.d)));
+  lbZoom.d = d; lbZoom.scale = next; applyLbZoom();
+}, {passive:false});
+lightboxBody.addEventListener('touchend', () => { if (lbZoom.scale <= 1.02) resetLbZoom(); }, {passive:true});
+
 lbClose.addEventListener('click', () => lightbox.close());
 lightbox.addEventListener('click', (e) => { if (e.target === lightbox) lightbox.close(); });
-infoOpen.addEventListener('click', () => infoDialog.showModal());
+lightbox.addEventListener('close', () => { syncModalLock(); resetLbZoom(); });
+infoOpen.addEventListener('click', () => { infoDialog.showModal(); syncModalLock(); });
 infoClose.addEventListener('click', () => infoDialog.close());
 infoDialog.addEventListener('click', (e) => { if (e.target === infoDialog) infoDialog.close(); });
+infoDialog.addEventListener('close', syncModalLock);
 
 themeToggle.addEventListener('click', () => {
   const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
