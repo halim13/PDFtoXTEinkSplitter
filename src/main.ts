@@ -179,6 +179,7 @@ function readOptions(): ConvertOptions {
       time: data.get('ov-time') === 'on',
       name: data.get('ov-name') === 'on',
       progress: data.get('ov-progress') === 'on',
+      battery: data.get('ov-battery') === 'on',
       timeFormat: data.get('time-format') === '12' ? '12' : '24',
     },
   };
@@ -466,6 +467,17 @@ function drawPanels(options: ConvertOptions, panels: Panel[], kept?: Set<number>
   }
 }
 
+let batteryLabel = '';
+async function refreshBattery(): Promise<void> {
+  try {
+    const nav: any = navigator as any;
+    if (!nav.getBattery) { batteryLabel = ''; return; }
+    const b = await nav.getBattery();
+    const pct = Math.round((b.level ?? 0) * 100);
+    batteryLabel = `${pct}%`;
+  } catch { batteryLabel = ''; }
+}
+
 async function refreshPreview(): Promise<void> {
   if (!pdf || busy) return;
   const job = ++previewJob;
@@ -480,7 +492,8 @@ async function refreshPreview(): Promise<void> {
   try {
     const page = await doc.getPage(previewPage);
     const totalPanels = panelCountFor(doc.numPages, options.split, keep);
-    const panels = await renderPanels(page, pageOptions, { name: outputName(), page: previewPage, totalPages: doc.numPages, totalPanels, panelBase: panelBaseFor(previewPage, options.split, keep) });
+    if (options.overlay.battery) await refreshBattery();
+    const panels = await renderPanels(page, pageOptions, { name: outputName(), page: previewPage, totalPages: doc.numPages, totalPanels, panelBase: panelBaseFor(previewPage, options.split, keep), battery: batteryLabel });
     if (job !== previewJob) return;
     drawPanels(pageOptions, panels, new Set(keptPanelsForPage(previewPage, options.split, keep)));
   } catch (error) {
@@ -596,7 +609,8 @@ async function convert(): Promise<void> {
       }
       const page = await doc.getPage(index);
       const pageOptions = optionsForPage(options, index, keep);
-      const panels = await renderPanels(page, pageOptions, { name: outputName(), page: index, totalPages: total, totalPanels: panelCount, panelBase });
+      if (options.overlay.battery && !batteryLabel) await refreshBattery();
+      const panels = await renderPanels(page, pageOptions, { name: outputName(), page: index, totalPages: total, totalPanels: panelCount, panelBase, battery: batteryLabel });
       page.cleanup();
       const keepSet = new Set(keptPanelsForPage(index, options.split, keep));
       for (let i = 0; i < panels.length; i++) {

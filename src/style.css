@@ -222,6 +222,11 @@ main {
   gap: 6px;
   min-width: 0;
 }
+.accordion > summary { cursor: pointer; font-size: 0.9rem; font-weight: 600; color: var(--muted); list-style: none; display: flex; align-items: center; gap: 8px; }
+.accordion > summary::-webkit-details-marker { display: none; }
+.accordion > summary::before { content: '▸'; font-size: 0.8rem; color: var(--muted); }
+.accordion[open] > summary::before { content: '▾'; }
+.accordion-body { margin-top: 10px; display: grid; gap: 10px; }
 
 .field legend,
 .field > label {
@@ -375,7 +380,7 @@ main {
   grid-template-columns: 1fr 1fr;
   gap: 4px 12px;
 }
-.checks-3 { grid-template-columns: repeat(3, max-content); gap: 4px 18px; }
+.checks-3 { grid-template-columns: repeat(2, max-content); gap: 4px 18px; }
 
 .action-row {
   display: flex;

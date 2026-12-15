@@ -127,19 +127,22 @@
             <p class="hint">XTC stores black and white. XTCH stores 4 gray levels.</p>
           </fieldset>
 
-          <fieldset class="field">
-            <legend>Panel overlay</legend>
-            <div class="checks checks-3">
-              <label><input type="checkbox" name="ov-time" checked /><span>Time</span></label>
-              <label><input type="checkbox" name="ov-name" checked /><span>File name</span></label>
-              <label><input type="checkbox" name="ov-progress" checked /><span>Progress</span></label>
+          <details class="field accordion" id="overlay-accordion">
+            <summary>Panel overlay</summary>
+            <div class="accordion-body">
+              <div class="checks checks-3">
+                <label><input type="checkbox" name="ov-time" checked /><span>Time</span></label>
+                <label><input type="checkbox" name="ov-name" checked /><span>File name</span></label>
+                <label><input type="checkbox" name="ov-progress" checked /><span>Progress</span></label>
+                <label><input type="checkbox" name="ov-battery" checked /><span>Battery</span></label>
+              </div>
+              <div class="time-format">
+                <span>Time format</span>
+                <label><input type="radio" name="time-format" value="24" checked /> 24-hour</label>
+                <label><input type="radio" name="time-format" value="12" /> 12-hour</label>
+              </div>
             </div>
-            <div class="time-format">
-              <span>Time format</span>
-              <label><input type="radio" name="time-format" value="24" checked /> 24-hour</label>
-              <label><input type="radio" name="time-format" value="12" /> 12-hour</label>
-            </div>
-          </fieldset>
+          </details>
         </form>
       </section>
 

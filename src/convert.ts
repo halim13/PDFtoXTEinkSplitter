@@ -5,6 +5,7 @@ export interface OverlayOptions {
   time: boolean;
   name: boolean;
   progress: boolean;
+  battery: boolean;
   timeFormat: '12' | '24';
 }
 
@@ -46,6 +47,7 @@ export interface PanelMeta {
   totalPages: number;
   totalPanels: number;
   panelBase: number;
+  battery?: string;
 }
 
 // Xteink buffer native 480x800; landscape content pre-rotated into it.
@@ -107,9 +109,9 @@ function fitLine(ctx: CanvasRenderingContext2D, text: string, max: number): stri
 
 function drawOverlay(ctx: CanvasRenderingContext2D, W: number, H: number, options: ConvertOptions, meta: PanelMeta, panel: number): void {
   const o = options.overlay;
-  if (!o.time && !o.name && !o.progress) return;
+  if (!o.time && !o.name && !o.progress && !o.battery) return;
   const left = o.progress ? `${panel}/${meta.totalPanels}` : '';
-  const right = o.time ? new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: o.timeFormat === '12' }) : '';
+  const right = [o.battery && meta.battery ? meta.battery : '', o.time ? new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: o.timeFormat === '12' }) : ''].filter(Boolean).join(' · ');
 
   const pad = 8;
   const padX = 14;
